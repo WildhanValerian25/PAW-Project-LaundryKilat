@@ -17,7 +17,7 @@
       </div>
     </div>
 
-    <!-- ================= TAB PESANAN (F-03) ================= -->
+    <!-- ================= TAB PESANAN (F-03, F-05) ================= -->
     <section id="panelPesanan" class="mt-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
       <!-- Form catat pesanan -->
       <div class="lg:col-span-1">
@@ -255,6 +255,7 @@
             <label class="sr-only" for="st-${esc(p.id)}">Status baru</label>
             <select id="st-${esc(p.id)}" class="pilihStatus p-1.5 border rounded text-xs bg-white">${pilihan}</select>
             <button type="button" class="ubahStatus px-3 py-1.5 rounded bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 disabled:opacity-60">Ubah Status</button>
+            ${p.status === 'Siap Diambil' ? '<button type="button" class="kirimWa px-3 py-1.5 rounded bg-emerald-50 text-emerald-700 text-xs font-semibold hover:bg-emerald-100">Kirim ulang WA</button>' : ''}
             <span class="ml-auto text-[11px] text-slate-400">Diperbarui ${waktu(p.status_diubah_pada)}</span>
           </div>
         </article>`;
@@ -276,6 +277,14 @@
     }
     el('tombolMuatUlang').addEventListener('click', muatPesanan);
 
+    // Pesan hasil notifikasi WhatsApp (F-05)
+    function infoNotifikasi(n) {
+      if (!n) return '';
+      if (n.status === 'terkirim') return '<br>Notifikasi WhatsApp terkirim ke pelanggan.';
+      const alasan = n.status === 'gagal' ? 'Notifikasi otomatis gagal dikirim.' : 'Kirim notifikasi ke pelanggan:';
+      return `<br>${alasan} <a href="${esc(n.link)}" target="_blank" rel="noopener" class="underline font-semibold text-emerald-300">Buka WhatsApp</a>`;
+    }
+
     el('daftarPesanan').addEventListener('click', async (e) => {
       const kartu = e.target.closest('article[data-id]');
       if (!kartu) return;
@@ -286,15 +295,25 @@
         const status = kartu.querySelector('.pilihStatus').value;
         tombol.disabled = true;
         try {
-          const { pesanan } = await api(`/api/pesanan/${id}/status`, {
+          const { pesanan, notifikasi } = await api(`/api/pesanan/${id}/status`, {
             method: 'PATCH',
             body: JSON.stringify({ status }),
           });
-          toast(`Status <b>${esc(pesanan.kode)}</b> menjadi <b>${esc(pesanan.status)}</b>.`);
+          toast(`Status <b>${esc(pesanan.kode)}</b> menjadi <b>${esc(pesanan.status)}</b>.` + infoNotifikasi(notifikasi),
+            { lama: notifikasi && notifikasi.status !== 'terkirim' ? 0 : 5000 });
           muatPesanan();
         } catch (err) {
           toast(esc(err.message));
           tombol.disabled = false;
+        }
+      }
+
+      if (e.target.closest('.kirimWa')) {
+        try {
+          const n = await api(`/api/pesanan/${id}/notifikasi`, { method: 'POST' });
+          toast('Notifikasi siap diambil.' + infoNotifikasi(n), { lama: n.status === 'terkirim' ? 5000 : 0 });
+        } catch (err) {
+          toast(esc(err.message));
         }
       }
     });

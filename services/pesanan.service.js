@@ -3,6 +3,7 @@
 const config = require('../config');
 const PesananModel = require('../models/pesananModel');
 const ProdukModel = require('../models/produkModel');
+const notifikasiService = require('./notifikasi.service');
 const {
   STATUS_PESANAN,
   buatKodePesanan,
@@ -100,7 +101,7 @@ const ambilPesanan = async (id) => {
   return pesanan;
 };
 
-// F-03: ubah status pesanan.
+// F-03 + F-05: ubah status; kirim notifikasi saat berubah menjadi "Siap Diambil".
 const ubahStatus = async (id, status) => {
   const lama = await ambilPesanan(id);
   if (lama.status === status) {
@@ -108,7 +109,23 @@ const ubahStatus = async (id, status) => {
   }
 
   const baru = await PesananModel.updateStatus(id, status);
-  return { pesanan: denganPenanda(baru), notifikasi: null };
+  const notifikasi =
+    status === 'Siap Diambil' ? await notifikasiService.kirimNotifikasiSiapDiambil(baru) : null;
+
+  return { pesanan: denganPenanda(baru), notifikasi };
+};
+
+// F-05: kirim ulang notifikasi (misalnya pelanggan belum datang mengambil).
+const kirimUlangNotifikasi = async (id) => {
+  const pesanan = await ambilPesanan(id);
+  if (pesanan.status !== 'Siap Diambil') {
+    throw new PesananError(
+      'STATUS_TIDAK_SESUAI',
+      'Notifikasi hanya bisa dikirim untuk pesanan berstatus "Siap Diambil".',
+      409
+    );
+  }
+  return notifikasiService.kirimNotifikasiSiapDiambil(pesanan);
 };
 
 module.exports = {
@@ -117,4 +134,5 @@ module.exports = {
   cekStatus,
   daftarPesanan,
   ubahStatus,
+  kirimUlangNotifikasi,
 };

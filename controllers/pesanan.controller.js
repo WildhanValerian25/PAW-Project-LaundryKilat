@@ -42,10 +42,19 @@ exports.buat = async (req, res) => {
   }
 };
 
-// PATCH /api/pesanan/:id/status (dasbor, F-03)
+// PATCH /api/pesanan/:id/status (dasbor, F-03 + F-05)
 exports.ubahStatus = async (req, res) => {
   try {
     res.json({ success: true, data: await pesananService.ubahStatus(req.pesananId, req.body.status) });
+  } catch (err) {
+    kirimError(res, err);
+  }
+};
+
+// POST /api/pesanan/:id/notifikasi (dasbor, F-05)
+exports.kirimNotifikasi = async (req, res) => {
+  try {
+    res.json({ success: true, data: await pesananService.kirimUlangNotifikasi(req.pesananId) });
   } catch (err) {
     kirimError(res, err);
   }

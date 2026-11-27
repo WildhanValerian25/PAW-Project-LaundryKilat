@@ -14,9 +14,10 @@ const router = express.Router();
 // Publik (pelanggan) - F-02 Pelacak Status Cucian
 router.get('/status/:kode', validateKode, pesananController.cekStatus);
 
-// Dasbor pemilik - F-03 Dasbor Manajemen Pesanan
+// Dasbor pemilik - F-03 Dasbor Manajemen Pesanan & F-05 Notifikasi
 router.get('/', adminAuth, validateFilterStatus, pesananController.daftar);
 router.post('/', adminAuth, validateBuatPesanan, pesananController.buat);
 router.patch('/:id/status', adminAuth, validateIdPesanan, validateUbahStatus, pesananController.ubahStatus);
+router.post('/:id/notifikasi', adminAuth, validateIdPesanan, pesananController.kirimNotifikasi);
 
 module.exports = router;
