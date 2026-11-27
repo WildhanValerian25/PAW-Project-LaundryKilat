@@ -13,12 +13,18 @@
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 class="text-2xl font-bold text-slate-800">Dasbor Pemilik</h1>
-        <p class="text-sm text-slate-500">Catat pesanan dan ubah status cucian.</p>
+        <p class="text-sm text-slate-500">Catat pesanan, ubah status cucian, dan pantau pendapatan harian.</p>
+      </div>
+      <div role="tablist" class="inline-flex p-1 bg-slate-200/70 rounded-xl text-sm font-semibold">
+        <button role="tab" id="tabPesanan" aria-controls="panelPesanan" aria-selected="true"
+                class="tab px-4 py-2 rounded-lg">Pesanan</button>
+        <button role="tab" id="tabLaporan" aria-controls="panelLaporan" aria-selected="false"
+                class="tab px-4 py-2 rounded-lg">Laporan Pendapatan</button>
       </div>
     </div>
 
     <!-- ================= TAB PESANAN (F-03, F-05) ================= -->
-    <section id="panelPesanan" class="mt-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <section id="panelPesanan" role="tabpanel" aria-labelledby="tabPesanan" class="mt-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
       <!-- Form catat pesanan -->
       <div class="lg:col-span-1">
         <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm lg:sticky lg:top-24">
@@ -82,6 +88,53 @@
       </div>
     </section>
 
+    <!-- ================= TAB LAPORAN (F-07) ================= -->
+    <section id="panelLaporan" role="tabpanel" aria-labelledby="tabLaporan" class="hidden mt-6">
+      <div class="flex flex-wrap items-end gap-3">
+        <div>
+          <label for="lTanggal" class="text-xs font-semibold text-slate-500 block">Tanggal</label>
+          <input id="lTanggal" type="date" class="p-2 border rounded text-sm bg-white focus:ring-2 focus:ring-blue-200 focus:outline-none">
+        </div>
+        <button type="button" id="lHariIni" class="px-3 py-2 rounded border border-slate-300 bg-white text-sm font-semibold hover:bg-slate-50">Hari ini</button>
+      </div>
+      <p id="laporanError" class="hidden mt-4 text-sm text-red-600" role="alert"></p>
+
+      <div class="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide">Total pendapatan</p>
+          <p id="lTotal" class="mt-1 text-3xl font-bold text-slate-800 tabular-nums">-</p>
+          <p id="lTanggalLabel" class="text-xs text-slate-500 mt-1"></p>
+        </div>
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide">Pesanan selesai</p>
+          <p id="lJumlah" class="mt-1 text-3xl font-bold text-slate-800 tabular-nums">-</p>
+          <p class="text-xs text-slate-500 mt-1">Dihitung dari pesanan berstatus "Selesai" pada tanggal ini.</p>
+        </div>
+      </div>
+
+      <div class="mt-5 bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <h2 class="font-bold text-slate-800">Pendapatan 7 hari terakhir</h2>
+        <div id="grafik" class="mt-4 h-52 flex items-end gap-2 sm:gap-4" role="img" aria-label="Grafik pendapatan 7 hari"></div>
+      </div>
+
+      <div class="mt-5 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <h2 class="font-bold text-slate-800 px-5 pt-5">Rincian pesanan selesai</h2>
+        <div class="overflow-x-auto mt-3">
+          <table class="w-full text-sm">
+            <thead class="bg-slate-50 text-xs text-slate-500 uppercase">
+              <tr>
+                <th class="text-left font-semibold px-5 py-2">Jam</th>
+                <th class="text-left font-semibold px-5 py-2">Kode</th>
+                <th class="text-left font-semibold px-5 py-2">Pelanggan</th>
+                <th class="text-left font-semibold px-5 py-2">Layanan</th>
+                <th class="text-right font-semibold px-5 py-2">Total</th>
+              </tr>
+            </thead>
+            <tbody id="lTabel" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- Notifikasi kecil di pojok bawah -->
@@ -112,6 +165,7 @@
     const angka = (n) => Number(n).toLocaleString('id-ID', { maximumFractionDigits: 2 });
     const waktu = (iso, opsi = { dateStyle: 'medium', timeStyle: 'short' }) =>
       iso ? new Date(iso).toLocaleString('id-ID', { timeZone: ZONA_WAKTU, ...opsi }) : '-';
+    const hariIni = () => new Intl.DateTimeFormat('en-CA', { timeZone: ZONA_WAKTU }).format(new Date());
 
     async function api(url, opsi = {}) {
       const res = await fetch(url, {
@@ -133,6 +187,21 @@
       if (lama) toast.timer = setTimeout(() => el('toast').classList.add('hidden'), lama);
     }
     el('toastTutup').addEventListener('click', () => el('toast').classList.add('hidden'));
+
+    // ---------- Tab ----------
+    function pilihTab(nama) {
+      const pesanan = nama === 'pesanan';
+      el('panelPesanan').classList.toggle('hidden', !pesanan);
+      el('panelLaporan').classList.toggle('hidden', pesanan);
+      [['tabPesanan', pesanan], ['tabLaporan', !pesanan]].forEach(([id, aktif]) => {
+        el(id).setAttribute('aria-selected', String(aktif));
+        el(id).className = 'tab px-4 py-2 rounded-lg ' + (aktif ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700');
+      });
+      history.replaceState(null, '', pesanan ? '/dasbor' : '/dasbor#laporan');
+      if (!pesanan) muatLaporan();
+    }
+    el('tabPesanan').addEventListener('click', () => pilihTab('pesanan'));
+    el('tabLaporan').addEventListener('click', () => pilihTab('laporan'));
 
     // ---------- Form pesanan (F-03) ----------
     let daftarLayanan = [];
@@ -318,6 +387,55 @@
       }
     });
 
+    // ---------- Laporan pendapatan (F-07) ----------
+    async function muatLaporan() {
+      const tanggal = el('lTanggal').value || hariIni();
+      el('laporanError').classList.add('hidden');
+      try {
+        const d = await api('/api/laporan/pendapatan?tanggal=' + encodeURIComponent(tanggal));
+        el('lTotal').textContent = rupiah(d.total_pendapatan);
+        el('lJumlah').textContent = d.jumlah_pesanan;
+        el('lTanggalLabel').textContent = new Date(d.tanggal + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        renderGrafik(d.grafik, d.tanggal);
+        el('lTabel').innerHTML = d.pesanan.length
+          ? d.pesanan.map((p) => `
+              <tr>
+                <td class="px-5 py-2 whitespace-nowrap">${waktu(p.selesai_pada, { timeStyle: 'short' })}</td>
+                <td class="px-5 py-2 font-mono">${esc(p.kode)}</td>
+                <td class="px-5 py-2">${esc(p.nama_pelanggan)}</td>
+                <td class="px-5 py-2">${esc(p.nama_layanan)} (${angka(p.jumlah)} ${esc(p.satuan || '')})</td>
+                <td class="px-5 py-2 text-right tabular-nums">${rupiah(p.total)}</td>
+              </tr>`).join('')
+          : '<tr><td colspan="5" class="px-5 py-6 text-center text-slate-400">Belum ada pesanan selesai pada tanggal ini.</td></tr>';
+      } catch (err) {
+        el('laporanError').textContent = err.message;
+        el('laporanError').classList.remove('hidden');
+      }
+    }
+
+    // Grafik batang sederhana dengan Tailwind (tanpa library tambahan).
+    function renderGrafik(data, tanggalDipilih) {
+      const maks = Math.max(...data.map((d) => d.total_pendapatan), 1);
+      el('grafik').innerHTML = data.map((d) => {
+        const tinggi = Math.max(2, Math.round((d.total_pendapatan / maks) * 100));
+        const dipilih = d.tanggal === tanggalDipilih;
+        const label = new Date(d.tanggal + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric' });
+        return `
+          <div class="flex-1 h-full flex flex-col justify-end items-center gap-1" title="${esc(label)}: ${rupiah(d.total_pendapatan)} (${d.jumlah_pesanan} pesanan)">
+            <span class="text-[10px] sm:text-xs text-slate-500 tabular-nums">${d.total_pendapatan ? (d.total_pendapatan / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + 'rb' : ''}</span>
+            <div class="flex-1 w-full flex items-end justify-center">
+              <div class="w-full max-w-12 rounded-t ${dipilih ? 'bg-blue-600' : 'bg-blue-200'}" style="height:${tinggi}%"></div>
+            </div>
+            <span class="text-[10px] sm:text-xs ${dipilih ? 'font-bold text-slate-800' : 'text-slate-500'}">${esc(label)}</span>
+          </div>`;
+      }).join('');
+    }
+
+    el('lTanggal').max = hariIni();
+    el('lTanggal').value = hariIni();
+    el('lTanggal').addEventListener('change', muatLaporan);
+    el('lHariIni').addEventListener('click', () => { el('lTanggal').value = hariIni(); muatLaporan(); });
+
     // ---------- Mulai ----------
     renderFilter();
     muatLayanan();
@@ -326,8 +444,9 @@
     // kecuali saat pemilik sedang memilih status.
     setInterval(() => {
       const sedangMemilih = document.activeElement && document.activeElement.classList.contains('pilihStatus');
-      if (!document.hidden && !sedangMemilih) muatPesanan();
+      if (!document.hidden && !sedangMemilih && !el('panelPesanan').classList.contains('hidden')) muatPesanan();
     }, 60000);
+    pilihTab(location.hash === '#laporan' ? 'laporan' : 'pesanan');
   </script>
 </body>
 </html>

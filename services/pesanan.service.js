@@ -128,6 +128,18 @@ const kirimUlangNotifikasi = async (id) => {
   return notifikasiService.kirimNotifikasiSiapDiambil(pesanan);
 };
 
+// F-07: laporan pendapatan dari pesanan yang selesai pada tanggal tertentu.
+const laporanPendapatan = async (tanggal) => {
+  const hari = tanggal || tanggalHariIni();
+  const zona = config.zonaWaktu;
+  const [ringkasan, grafik, pesanan] = await Promise.all([
+    PesananModel.getLaporanHarian(hari, zona),
+    PesananModel.getPendapatanPerHari(hari, zona, 7),
+    PesananModel.getPesananSelesaiPada(hari, zona),
+  ]);
+  return { tanggal: hari, zona_waktu: zona, ...ringkasan, grafik, pesanan };
+};
+
 module.exports = {
   PesananError,
   buatPesanan,
@@ -135,4 +147,5 @@ module.exports = {
   daftarPesanan,
   ubahStatus,
   kirimUlangNotifikasi,
+  laporanPendapatan,
 };

@@ -59,3 +59,12 @@ exports.kirimNotifikasi = async (req, res) => {
     kirimError(res, err);
   }
 };
+
+// GET /api/laporan/pendapatan?tanggal=YYYY-MM-DD (dasbor, F-07)
+exports.laporanPendapatan = async (req, res) => {
+  try {
+    res.json({ success: true, data: await pesananService.laporanPendapatan(req.query.tanggal) });
+  } catch (err) {
+    kirimError(res, err);
+  }
+};

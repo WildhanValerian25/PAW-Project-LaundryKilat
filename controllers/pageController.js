@@ -13,7 +13,7 @@ exports.cekStatus = (req, res) => {
   });
 };
 
-// GET /dasbor (F-03, F-05) - dasbor pemilik, dilindungi adminAuth.
+// GET /dasbor (F-03, F-05, F-07) - dasbor pemilik, dilindungi adminAuth.
 exports.dasbor = (req, res) => {
   res.render('dasbor', {
     judul: `Dasbor Pemilik - ${config.appName}`,
