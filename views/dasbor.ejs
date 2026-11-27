@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= judul %></title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-700 font-sans min-h-screen pb-16">
+  <%- include('partials/nav', { aktif: 'dasbor' }) %>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-5 py-8">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-800">Dasbor Pemilik</h1>
+        <p class="text-sm text-slate-500">Catat pesanan dan ubah status cucian.</p>
+      </div>
+    </div>
+
+    <!-- ================= TAB PESANAN (F-03) ================= -->
+    <section id="panelPesanan" class="mt-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- Form catat pesanan -->
+      <div class="lg:col-span-1">
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm lg:sticky lg:top-24">
+          <h2 class="font-bold text-lg text-blue-600">Catat Pesanan Baru</h2>
+          <form id="formPesanan" class="mt-4 flex flex-col gap-3" novalidate>
+            <div>
+              <label for="fNama" class="text-xs font-semibold text-slate-500">Nama pelanggan</label>
+              <input id="fNama" maxlength="100" required placeholder="Contoh: Ali Subianto"
+                     class="w-full p-2 border rounded text-sm focus:ring-2 focus:ring-blue-200 focus:outline-none">
+            </div>
+            <div>
+              <label for="fWa" class="text-xs font-semibold text-slate-500">No. WhatsApp</label>
+              <input id="fWa" type="tel" inputmode="tel" required placeholder="081234567890"
+                     class="w-full p-2 border rounded text-sm focus:ring-2 focus:ring-blue-200 focus:outline-none">
+            </div>
+            <div>
+              <label for="fLayanan" class="text-xs font-semibold text-slate-500">Layanan</label>
+              <select id="fLayanan" required class="w-full p-2 border rounded text-sm bg-white focus:ring-2 focus:ring-blue-200 focus:outline-none">
+                <option value="">Memuat layanan...</option>
+              </select>
+            </div>
+            <div>
+              <label for="fJumlah" class="text-xs font-semibold text-slate-500">Jumlah (<span id="fSatuan">-</span>)</label>
+              <input id="fJumlah" type="number" min="0.1" step="0.1" required placeholder="3"
+                     class="w-full p-2 border rounded text-sm focus:ring-2 focus:ring-blue-200 focus:outline-none">
+            </div>
+            <div>
+              <label for="fCatatan" class="text-xs font-semibold text-slate-500">Catatan (opsional)</label>
+              <textarea id="fCatatan" rows="2" maxlength="300" placeholder="Contoh: pisahkan baju putih"
+                        class="w-full p-2 border rounded text-sm focus:ring-2 focus:ring-blue-200 focus:outline-none"></textarea>
+            </div>
+
+            <div id="pratinjau" class="hidden text-xs bg-slate-50 border border-slate-200 rounded-lg p-3 leading-relaxed"></div>
+            <p id="formError" class="hidden text-sm text-red-600" role="alert"></p>
+
+            <button type="submit" id="tombolSimpan"
+                    class="bg-blue-600 text-white py-2 rounded text-sm font-semibold hover:bg-blue-700 transition disabled:opacity-60">Simpan Pesanan</button>
+          </form>
+
+          <!-- Hasil setelah pesanan tersimpan -->
+          <div id="pesananBaru" class="hidden mt-4 p-4 rounded-lg bg-emerald-50 border border-emerald-200 text-sm">
+            <p class="text-emerald-800 font-semibold">Pesanan tersimpan. Berikan kode ini ke pelanggan:</p>
+            <p id="pbKode" class="mt-1 font-mono text-2xl font-bold text-slate-800"></p>
+            <p id="pbInfo" class="text-xs text-slate-600 mt-1"></p>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <button type="button" id="pbSalin" class="px-3 py-1.5 rounded border border-slate-300 bg-white text-xs font-semibold hover:bg-slate-50">Salin kode</button>
+              <a id="pbWa" target="_blank" rel="noopener" class="px-3 py-1.5 rounded bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700">Kirim kode via WhatsApp</a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Daftar pesanan -->
+      <div class="lg:col-span-2">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div id="filterStatus" class="flex flex-wrap gap-1.5 text-xs font-semibold"></div>
+          <button type="button" id="tombolMuatUlang" class="text-xs font-semibold text-blue-600 hover:text-blue-700">Muat ulang</button>
+        </div>
+        <p id="ringkasanDaftar" class="mt-3 text-xs text-slate-500"></p>
+        <div id="daftarPesanan" class="mt-3 flex flex-col gap-3"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Notifikasi kecil di pojok bawah -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 left-5 sm:left-auto sm:w-96 p-4 rounded-xl bg-slate-900 text-white text-sm shadow-lg z-50" role="status">
+    <div class="flex items-start gap-3">
+      <div id="toastIsi" class="flex-1"></div>
+      <button type="button" id="toastTutup" class="text-slate-400 hover:text-white" aria-label="Tutup">✕</button>
+    </div>
+  </div>
+
+  <script>
+    const STATUS_LIST = <%- JSON.stringify(statusList) %>;
+    const ZONA_WAKTU = <%- JSON.stringify(zonaWaktu) %>;
+    const ATURAN = <%- JSON.stringify(aturan) %>;
+
+    const WARNA_STATUS = {
+      'Antre': 'bg-slate-100 text-slate-700',
+      'Dicuci': 'bg-blue-100 text-blue-700',
+      'Dijemur': 'bg-amber-100 text-amber-800',
+      'Siap Diambil': 'bg-emerald-100 text-emerald-800',
+      'Selesai': 'bg-slate-800 text-white',
+    };
+
+    // ---------- Helper ----------
+    const el = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const rupiah = (n) => 'Rp' + Number(n || 0).toLocaleString('id-ID');
+    const angka = (n) => Number(n).toLocaleString('id-ID', { maximumFractionDigits: 2 });
+    const waktu = (iso, opsi = { dateStyle: 'medium', timeStyle: 'short' }) =>
+      iso ? new Date(iso).toLocaleString('id-ID', { timeZone: ZONA_WAKTU, ...opsi }) : '-';
+
+    async function api(url, opsi = {}) {
+      const res = await fetch(url, {
+        ...opsi,
+        headers: { 'Content-Type': 'application/json', ...(opsi.headers || {}) },
+      });
+      const body = await res.json().catch(() => null);
+      if (res.status === 401) throw new Error('Sesi login berakhir. Muat ulang halaman lalu login kembali.');
+      if (!res.ok || !body || body.success === false) {
+        throw new Error((body && body.error && (body.error.message || body.error)) || `Terjadi kesalahan (HTTP ${res.status}).`);
+      }
+      return body.data !== undefined ? body.data : body;
+    }
+
+    function toast(html, { lama = 5000 } = {}) {
+      el('toastIsi').innerHTML = html;
+      el('toast').classList.remove('hidden');
+      clearTimeout(toast.timer);
+      if (lama) toast.timer = setTimeout(() => el('toast').classList.add('hidden'), lama);
+    }
+    el('toastTutup').addEventListener('click', () => el('toast').classList.add('hidden'));
+
+    // ---------- Form pesanan (F-03) ----------
+    let daftarLayanan = [];
+
+    const satuanKiloan = (s) => /^(kg|kilo|kilogram)$/i.test(String(s || '').trim());
+    // Aturan sama dengan backend (utils/pesanan.js); hasil akhir tetap dihitung server.
+    function jumlahDitagih(jumlah, satuan) {
+      if (!satuanKiloan(satuan)) return jumlah;
+      const dibulatkan = Math.round(jumlah / ATURAN.pembulatanKg) * ATURAN.pembulatanKg;
+      return Math.max(ATURAN.minimalKg, dibulatkan);
+    }
+
+    async function muatLayanan() {
+      try {
+        daftarLayanan = await api('/api/produk');
+        el('fLayanan').innerHTML = '<option value="">Pilih layanan</option>' + daftarLayanan.map((p) =>
+          `<option value="${esc(p.id)}">${esc(p.nama)} — ${rupiah(p.harga)}/${esc(p.satuan || '-')} (${esc(p.estimasi || '-')})</option>`
+        ).join('');
+      } catch (err) {
+        el('fLayanan').innerHTML = '<option value="">Gagal memuat layanan</option>';
+      }
+    }
+
+    function perbaruiPratinjau() {
+      const layanan = daftarLayanan.find((p) => String(p.id) === el('fLayanan').value);
+      el('fSatuan').textContent = layanan ? (layanan.satuan || '-') : '-';
+      const jumlah = Number(el('fJumlah').value);
+      if (!layanan || !(jumlah > 0)) return el('pratinjau').classList.add('hidden');
+      const ditagih = jumlahDitagih(jumlah, layanan.satuan);
+      const catatan = ditagih !== jumlah
+        ? `<br><span class="text-amber-700">Berat dibulatkan/minimal ${ATURAN.minimalKg} kg sesuai aturan toko.</span>` : '';
+      el('pratinjau').innerHTML =
+        `Ditagih <b>${angka(ditagih)} ${esc(layanan.satuan)}</b> × ${rupiah(layanan.harga)} = <b>${rupiah(Math.round(ditagih * layanan.harga))}</b>` +
+        `<br>Estimasi selesai: ${esc(layanan.estimasi || '-')}` + catatan;
+      el('pratinjau').classList.remove('hidden');
+    }
+    el('fLayanan').addEventListener('change', perbaruiPratinjau);
+    el('fJumlah').addEventListener('input', perbaruiPratinjau);
+
+    el('formPesanan').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      el('formError').classList.add('hidden');
+      el('tombolSimpan').disabled = true;
+      try {
+        const p = await api('/api/pesanan', {
+          method: 'POST',
+          body: JSON.stringify({
+            nama_pelanggan: el('fNama').value,
+            no_whatsapp: el('fWa').value,
+            produk_id: el('fLayanan').value,
+            jumlah: el('fJumlah').value,
+            catatan: el('fCatatan').value,
+          }),
+        });
+        tampilkanPesananBaru(p);
+        el('formPesanan').reset();
+        el('pratinjau').classList.add('hidden');
+        el('fSatuan').textContent = '-';
+        muatPesanan();
+      } catch (err) {
+        el('formError').textContent = err.message;
+        el('formError').classList.remove('hidden');
+      } finally {
+        el('tombolSimpan').disabled = false;
+      }
+    });
+
+    function tampilkanPesananBaru(p) {
+      el('pbKode').textContent = p.kode;
+      el('pbInfo').textContent = `${p.nama_pelanggan} · ${p.nama_layanan} ${angka(p.jumlah)} ${p.satuan || ''} · ${rupiah(p.total)} · estimasi ${waktu(p.estimasi_selesai)}`;
+      const pesan = `Halo ${p.nama_pelanggan}, pesanan laundry kamu sudah kami terima.\n\nKode pesanan: ${p.kode}\nLayanan: ${p.nama_layanan}\nTotal: ${rupiah(p.total)}\nEstimasi selesai: ${waktu(p.estimasi_selesai)}\n\nCek status: ${location.origin}/cek-status?kode=${p.kode}`;
+      el('pbWa').href = `https://wa.me/${p.no_whatsapp}?text=${encodeURIComponent(pesan)}`;
+      el('pesananBaru').classList.remove('hidden');
+    }
+    el('pbSalin').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(el('pbKode').textContent); toast('Kode disalin.'); }
+      catch (_) { toast('Gagal menyalin, salin manual kodenya.'); }
+    });
+
+    // ---------- Daftar pesanan (F-03) ----------
+    let filterAktif = '';
+
+    function renderFilter() {
+      el('filterStatus').innerHTML = ['', ...STATUS_LIST].map((s) =>
+        `<button type="button" data-status="${esc(s)}" class="px-3 py-1.5 rounded-full border ${s === filterAktif ? 'bg-slate-800 text-white border-slate-800' : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-100'}">${s ? esc(s) : 'Semua'}</button>`
+      ).join('');
+    }
+    el('filterStatus').addEventListener('click', (e) => {
+      const tombol = e.target.closest('button[data-status]');
+      if (!tombol) return;
+      filterAktif = tombol.dataset.status;
+      renderFilter();
+      muatPesanan();
+    });
+
+    function kartuPesanan(p) {
+      const lewatEstimasi = !['Siap Diambil', 'Selesai'].includes(p.status) && new Date(p.estimasi_selesai) < new Date();
+      const pilihan = STATUS_LIST.map((s) => `<option ${s === p.status ? 'selected' : ''}>${esc(s)}</option>`).join('');
+      return `
+        <article class="bg-white p-4 rounded-xl border ${p.perlu_diperbarui ? 'border-amber-300' : 'border-slate-200'} shadow-sm" data-id="${esc(p.id)}">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <p class="font-mono font-bold text-slate-800">${esc(p.kode)}</p>
+              <p class="text-sm text-slate-600">${esc(p.nama_pelanggan)} · <span class="text-slate-400">+${esc(p.no_whatsapp)}</span></p>
+            </div>
+            <div class="flex flex-wrap gap-1.5 justify-end">
+              ${p.perlu_diperbarui ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800" title="Status belum diperbarui lebih dari ${ATURAN.batasTanpaUpdateJam} jam">⚠ Belum diperbarui &gt; ${ATURAN.batasTanpaUpdateJam} jam</span>` : ''}
+              ${lewatEstimasi ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-100 text-red-700">Lewat estimasi</span>' : ''}
+              <span class="px-2 py-0.5 rounded-full text-xs font-bold ${WARNA_STATUS[p.status] || ''}">${esc(p.status)}</span>
+            </div>
+          </div>
+          <div class="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <div><span class="text-slate-400 block">Layanan</span>${esc(p.nama_layanan)}</div>
+            <div><span class="text-slate-400 block">Jumlah</span>${angka(p.jumlah)} ${esc(p.satuan || '')}</div>
+            <div><span class="text-slate-400 block">Total</span><b>${rupiah(p.total)}</b></div>
+            <div><span class="text-slate-400 block">Estimasi</span>${waktu(p.estimasi_selesai)}</div>
+          </div>
+          ${p.catatan ? `<p class="mt-2 text-xs text-slate-500">Catatan: ${esc(p.catatan)}</p>` : ''}
+          <div class="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2">
+            <label class="sr-only" for="st-${esc(p.id)}">Status baru</label>
+            <select id="st-${esc(p.id)}" class="pilihStatus p-1.5 border rounded text-xs bg-white">${pilihan}</select>
+            <button type="button" class="ubahStatus px-3 py-1.5 rounded bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 disabled:opacity-60">Ubah Status</button>
+            <span class="ml-auto text-[11px] text-slate-400">Diperbarui ${waktu(p.status_diubah_pada)}</span>
+          </div>
+        </article>`;
+    }
+
+    async function muatPesanan() {
+      try {
+        const query = filterAktif ? '?status=' + encodeURIComponent(filterAktif) : '';
+        const data = await api('/api/pesanan' + query);
+        const perluUpdate = data.filter((p) => p.perlu_diperbarui).length;
+        el('ringkasanDaftar').textContent = `${data.length} pesanan` +
+          (perluUpdate ? ` · ${perluUpdate} belum diperbarui lebih dari ${ATURAN.batasTanpaUpdateJam} jam` : '');
+        el('daftarPesanan').innerHTML = data.length
+          ? data.map(kartuPesanan).join('')
+          : '<p class="p-6 text-center text-sm text-slate-400 bg-white rounded-xl border border-dashed border-slate-300">Belum ada pesanan.</p>';
+      } catch (err) {
+        el('daftarPesanan').innerHTML = `<p class="p-4 text-sm text-red-600 bg-red-50 rounded-xl">${esc(err.message)}</p>`;
+      }
+    }
+    el('tombolMuatUlang').addEventListener('click', muatPesanan);
+
+    el('daftarPesanan').addEventListener('click', async (e) => {
+      const kartu = e.target.closest('article[data-id]');
+      if (!kartu) return;
+      const id = kartu.dataset.id;
+
+      if (e.target.closest('.ubahStatus')) {
+        const tombol = e.target.closest('.ubahStatus');
+        const status = kartu.querySelector('.pilihStatus').value;
+        tombol.disabled = true;
+        try {
+          const { pesanan } = await api(`/api/pesanan/${id}/status`, {
+            method: 'PATCH',
+            body: JSON.stringify({ status }),
+          });
+          toast(`Status <b>${esc(pesanan.kode)}</b> menjadi <b>${esc(pesanan.status)}</b>.`);
+          muatPesanan();
+        } catch (err) {
+          toast(esc(err.message));
+          tombol.disabled = false;
+        }
+      }
+    });
+
+    // ---------- Mulai ----------
+    renderFilter();
+    muatLayanan();
+    muatPesanan();
+    // Muat ulang daftar tiap 1 menit (penanda "belum diperbarui" ikut terbarui),
+    // kecuali saat pemilik sedang memilih status.
+    setInterval(() => {
+      const sedangMemilih = document.activeElement && document.activeElement.classList.contains('pilihStatus');
+      if (!document.hidden && !sedangMemilih) muatPesanan();
+    }, 60000);
+  </script>
+</body>
+</html>

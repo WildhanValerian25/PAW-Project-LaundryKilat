@@ -1,8 +1,11 @@
 const express = require('express');
 const homeController = require('../controllers/homeController');
+const pageController = require('../controllers/pageController');
+const adminAuth = require('../middlewares/adminAuth');
 
 const router = express.Router();
 
 router.get('/', homeController.index);
+router.get('/dasbor', adminAuth, pageController.dasbor); // F-03 (pemilik)
 
 module.exports = router;

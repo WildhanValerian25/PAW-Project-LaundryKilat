@@ -1,0 +1,89 @@
+// Logika bisnis pesanan: F-02 (cek status), F-03 (catat & ubah status),
+// F-05 (picu notifikasi), F-07 (laporan pendapatan harian).
+const config = require('../config');
+const PesananModel = require('../models/pesananModel');
+const ProdukModel = require('../models/produkModel');
+const {
+  STATUS_PESANAN,
+  buatKodePesanan,
+  hitungJumlahDitagih,
+  hitungTotal,
+  hitungEstimasiSelesai,
+  perluDiperbarui,
+  samarkanNama,
+  tanggalHariIni,
+} = require('../utils/pesanan');
+
+// Error dengan kode dan status HTTP, supaya controller tinggal meneruskan.
+class PesananError extends Error {
+  constructor(code, message, status) {
+    super(message);
+    this.code = code;
+    this.status = status;
+  }
+}
+
+const MAKS_PERCOBAAN_KODE = 5;
+
+const denganPenanda = (pesanan) => ({ ...pesanan, perlu_diperbarui: perluDiperbarui(pesanan) });
+
+// F-03: catat pesanan baru. Harga dan estimasi diambil dari data layanan.
+const buatPesanan = async (input) => {
+  const produk = await ProdukModel.getProductById(input.produk_id);
+  if (!produk) {
+    throw new PesananError('PRODUK_NOT_FOUND', 'Layanan yang dipilih tidak ditemukan.', 400);
+  }
+
+  const jumlah = hitungJumlahDitagih(input.jumlah, produk.satuan);
+  const data = {
+    nama_pelanggan: input.nama_pelanggan,
+    no_whatsapp: input.no_whatsapp,
+    produk_id: produk.id,
+    nama_layanan: produk.nama,
+    harga_satuan: Number(produk.harga),
+    satuan: produk.satuan,
+    jumlah,
+    total: hitungTotal(produk.harga, jumlah),
+    catatan: input.catatan,
+    estimasi_selesai: input.estimasi_selesai || hitungEstimasiSelesai(produk.estimasi),
+  };
+
+  // Kode acak bisa (sangat jarang) bentrok dengan kode lama: coba lagi dengan kode baru.
+  for (let percobaan = 0; percobaan < MAKS_PERCOBAAN_KODE; percobaan += 1) {
+    try {
+      return denganPenanda(await PesananModel.createPesanan({ ...data, kode: buatKodePesanan() }));
+    } catch (err) {
+      const kodeBentrok = err.code === '23505' && String(err.constraint || '').includes('kode');
+      if (!kodeBentrok) throw err;
+    }
+  }
+  throw new PesananError('KODE_GAGAL', 'Gagal membuat kode pesanan unik. Coba lagi.', 500);
+};
+
+// F-03: daftar pesanan untuk dasbor, dengan penanda "lama tidak diperbarui".
+const daftarPesanan = async (filter = {}) =>
+  (await PesananModel.getAllPesanan(filter)).map(denganPenanda);
+
+const ambilPesanan = async (id) => {
+  const pesanan = await PesananModel.getPesananById(id);
+  if (!pesanan) throw new PesananError('PESANAN_NOT_FOUND', 'Pesanan tidak ditemukan.', 404);
+  return pesanan;
+};
+
+// F-03: ubah status pesanan.
+const ubahStatus = async (id, status) => {
+  const lama = await ambilPesanan(id);
+  if (lama.status === status) {
+    return { pesanan: denganPenanda(lama), notifikasi: null };
+  }
+
+  const baru = await PesananModel.updateStatus(id, status);
+  return { pesanan: denganPenanda(baru), notifikasi: null };
+};
+
+module.exports = {
+  PesananError,
+  buatPesanan,
+  daftarPesanan,
+  ubahStatus,
+};
