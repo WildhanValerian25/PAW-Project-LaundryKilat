@@ -16,8 +16,11 @@ pool.on('error', (err) => {
 });
 
 // Cek koneksi sekali saat server menyala, lalu kembalikan koneksi ke pool.
-pool.query('SELECT 1')
-    .then(() => console.log('Berhasil terhubung ke Database PostgreSQL'))
-    .catch((err) => console.error('Koneksi Database Gagal!', err.message));
+// Dilewati saat testing (Vitest mengisi NODE_ENV=test) karena database di-mock.
+if (process.env.NODE_ENV !== 'test') {
+    pool.query('SELECT 1')
+        .then(() => console.log('Berhasil terhubung ke Database PostgreSQL'))
+        .catch((err) => console.error('Koneksi Database Gagal!', err.message));
+}
 
 module.exports = pool;

@@ -36,6 +36,12 @@ const getClient = () => {
   return client;
 };
 
+// Dipakai file test untuk mengganti klien Gemini dengan mock (stub),
+// supaya pengujian tidak memanggil API Gemini sungguhan.
+const setClient = (clientBaru) => {
+  client = clientBaru;
+};
+
 // ---------- 1. Context dari database ----------
 const ambilContextLayanan = async () => {
   let layanan;
@@ -185,4 +191,4 @@ const tanyaAsisten = async (pesan) => {
   return { reply: jawaban.replace(/\*\*/g, ''), inContext: true };
 };
 
-module.exports = { tanyaAsisten, ChatServiceError, PENOLAKAN_DI_LUAR_KONTEKS };
+module.exports = { tanyaAsisten, setClient, ChatServiceError, PENOLAKAN_DI_LUAR_KONTEKS };
