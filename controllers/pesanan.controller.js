@@ -15,6 +15,15 @@ const kirimError = (res, err) => {
   });
 };
 
+// GET /api/pesanan/status/:kode (publik, F-02)
+exports.cekStatus = async (req, res) => {
+  try {
+    res.json({ success: true, data: await pesananService.cekStatus(req.kodePesanan) });
+  } catch (err) {
+    kirimError(res, err);
+  }
+};
+
 // GET /api/pesanan (dasbor, F-03)
 exports.daftar = async (req, res) => {
   try {

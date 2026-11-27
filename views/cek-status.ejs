@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= judul %></title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-700 font-sans min-h-screen">
+  <%- include('partials/nav', { aktif: 'cek-status' }) %>
+
+  <main class="max-w-2xl mx-auto px-4 sm:px-5 py-10">
+    <h1 class="text-2xl font-bold text-slate-800">Cek Status Cucian</h1>
+    <p class="text-sm text-slate-500 mt-1">Masukkan kode pesanan yang tertera di nota, contoh <span class="font-mono font-semibold">LK-7K2QXM</span>.</p>
+
+    <form id="formCek" class="mt-6 flex flex-col sm:flex-row gap-2">
+      <label for="inputKode" class="sr-only">Kode pesanan</label>
+      <input id="inputKode" name="kode" autocomplete="off" spellcheck="false" maxlength="12"
+             placeholder="LK-XXXXXX"
+             class="flex-1 px-4 py-3 border border-slate-300 rounded-xl font-mono uppercase tracking-wider text-lg focus:ring-2 focus:ring-blue-200 focus:outline-none">
+      <button type="submit" id="tombolCek"
+              class="px-6 py-3 bg-blue-600 text-white rounded-xl font-semibold hover:bg-blue-700 transition disabled:opacity-60">Cek Status</button>
+    </form>
+
+    <div id="pesanError" class="hidden mt-4 p-4 rounded-xl bg-red-50 text-red-700 text-sm" role="alert"></div>
+
+    <section id="hasil" class="hidden mt-6" aria-live="polite">
+      <div id="bannerSiap" class="hidden mb-4 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800">
+        <p class="font-bold">Cucian kamu sudah siap diambil!</p>
+        <p class="text-sm mt-0.5">Silakan datang ke outlet. Pembayaran dilakukan saat pengambilan.</p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide">Kode pesanan</p>
+            <p id="hasilKode" class="font-mono text-xl font-bold text-slate-800"></p>
+            <p id="hasilNama" class="text-sm text-slate-500"></p>
+          </div>
+          <span id="hasilStatus" class="px-3 py-1 rounded-full text-sm font-bold"></span>
+        </div>
+
+        <!-- Langkah status: Antre -> Dicuci -> Dijemur -> Siap Diambil -> Selesai -->
+        <ol id="langkah" class="mt-6 grid grid-cols-5 gap-1 text-center"></ol>
+
+        <dl class="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
+          <div><dt class="text-slate-400">Layanan</dt><dd id="hasilLayanan" class="font-semibold text-slate-800"></dd></div>
+          <div><dt class="text-slate-400">Jumlah</dt><dd id="hasilJumlah" class="font-semibold text-slate-800"></dd></div>
+          <div><dt class="text-slate-400">Estimasi selesai</dt><dd id="hasilEstimasi" class="font-semibold text-slate-800"></dd></div>
+          <div><dt class="text-slate-400">Total biaya</dt><dd id="hasilTotal" class="font-semibold text-slate-800"></dd></div>
+          <div><dt class="text-slate-400">Diterima</dt><dd id="hasilDibuat" class="text-slate-700"></dd></div>
+          <div><dt class="text-slate-400">Terakhir diperbarui</dt><dd id="hasilDiubah" class="text-slate-700"></dd></div>
+        </dl>
+      </div>
+
+      <div class="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+        <span id="infoPantau">Status diperiksa otomatis setiap 20 detik selama halaman ini terbuka.</span>
+        <button type="button" id="tombolNotif" class="hidden px-3 py-1.5 rounded-lg border border-slate-300 font-semibold text-slate-600 hover:bg-slate-100">
+          Aktifkan notifikasi browser
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 max-w-sm w-[calc(100%-2rem)] p-4 rounded-xl bg-slate-900 text-white text-sm shadow-lg" role="status"></div>
+
+  <script>
+    const KODE_AWAL = <%- JSON.stringify(kodeAwal) %>;
+    const ZONA_WAKTU = <%- JSON.stringify(zonaWaktu) %>;
+    const INTERVAL_PANTAU_MS = 20000;
+
+    const WARNA_STATUS = {
+      'Antre': 'bg-slate-100 text-slate-700',
+      'Dicuci': 'bg-blue-100 text-blue-700',
+      'Dijemur': 'bg-amber-100 text-amber-800',
+      'Siap Diambil': 'bg-emerald-100 text-emerald-800',
+      'Selesai': 'bg-slate-800 text-white',
+    };
+
+    const el = (id) => document.getElementById(id);
+    const formatWaktu = (iso) => iso
+      ? new Date(iso).toLocaleString('id-ID', { timeZone: ZONA_WAKTU, dateStyle: 'medium', timeStyle: 'short' })
+      : '-';
+    const formatRupiah = (n) => 'Rp' + Number(n).toLocaleString('id-ID');
+    const formatJumlah = (n) => Number(n).toLocaleString('id-ID', { maximumFractionDigits: 2 });
+
+    let kodeAktif = null;
+    let statusTerakhir = null;
+    let timerPantau = null;
+
+    function tampilkanToast(teks) {
+      const toast = el('toast');
+      toast.textContent = teks;
+      toast.classList.remove('hidden');
+      clearTimeout(tampilkanToast.timer);
+      tampilkanToast.timer = setTimeout(() => toast.classList.add('hidden'), 6000);
+    }
+
+    function tampilkanError(teks) {
+      el('pesanError').textContent = teks;
+      el('pesanError').classList.toggle('hidden', !teks);
+    }
+
+    function renderLangkah(urutan, status) {
+      const posisi = urutan.indexOf(status);
+      el('langkah').replaceChildren(...urutan.map((nama, i) => {
+        const li = document.createElement('li');
+        const sudah = i <= posisi;
+        li.innerHTML = `
+          <div class="h-2 rounded-full ${sudah ? 'bg-blue-600' : 'bg-slate-200'}"></div>
+          <p class="mt-2 text-[11px] sm:text-xs leading-tight ${i === posisi ? 'font-bold text-slate-800' : sudah ? 'text-slate-600' : 'text-slate-400'}"></p>`;
+        li.querySelector('p').textContent = nama;
+        if (i === posisi) li.setAttribute('aria-current', 'step');
+        return li;
+      }));
+    }
+
+    function renderHasil(p) {
+      el('hasilKode').textContent = p.kode;
+      el('hasilNama').textContent = 'Atas nama ' + p.nama_pelanggan;
+      el('hasilStatus').textContent = p.status;
+      el('hasilStatus').className = 'px-3 py-1 rounded-full text-sm font-bold ' + (WARNA_STATUS[p.status] || '');
+      el('hasilLayanan').textContent = p.nama_layanan;
+      el('hasilJumlah').textContent = `${formatJumlah(p.jumlah)} ${p.satuan || ''}`.trim();
+      el('hasilEstimasi').textContent = p.status === 'Selesai' ? 'Sudah selesai' : formatWaktu(p.estimasi_selesai);
+      el('hasilTotal').textContent = formatRupiah(p.total);
+      el('hasilDibuat').textContent = formatWaktu(p.dibuat_pada);
+      el('hasilDiubah').textContent = formatWaktu(p.status_diubah_pada);
+      el('bannerSiap').classList.toggle('hidden', p.status !== 'Siap Diambil');
+      renderLangkah(p.urutan_status, p.status);
+      el('hasil').classList.remove('hidden');
+      el('infoPantau').textContent = p.status === 'Selesai'
+        ? 'Pesanan sudah selesai. Terima kasih!'
+        : 'Status diperiksa otomatis setiap 20 detik selama halaman ini terbuka.';
+      el('tombolNotif').classList.toggle('hidden',
+        p.status === 'Selesai' || !('Notification' in window) || Notification.permission !== 'default');
+    }
+
+    // Notifikasi in-app (F-05): dipanggil saat status berubah ketika halaman terbuka.
+    function beriTahuPerubahan(p) {
+      const teks = p.status === 'Siap Diambil'
+        ? `Cucian ${p.kode} sudah siap diambil!`
+        : `Status cucian ${p.kode} berubah menjadi "${p.status}".`;
+      tampilkanToast(teks);
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification('Laundry Kilat', { body: teks, tag: p.kode });
+      }
+    }
+
+    async function ambilStatus(kode, { diam = false } = {}) {
+      const res = await fetch('/api/pesanan/status/' + encodeURIComponent(kode));
+      const body = await res.json().catch(() => null);
+      if (!res.ok || !body || !body.success) {
+        if (!diam) throw new Error((body && body.error && body.error.message) || 'Gagal memuat status. Coba lagi.');
+        return null;
+      }
+      return body.data;
+    }
+
+    function mulaiPantau() {
+      clearInterval(timerPantau);
+      timerPantau = setInterval(async () => {
+        if (!kodeAktif || document.hidden) return;
+        try {
+          const p = await ambilStatus(kodeAktif, { diam: true });
+          if (!p) return;
+          if (p.status !== statusTerakhir) beriTahuPerubahan(p);
+          statusTerakhir = p.status;
+          renderHasil(p);
+          if (p.status === 'Selesai') clearInterval(timerPantau);
+        } catch (_) { /* coba lagi pada interval berikutnya */ }
+      }, INTERVAL_PANTAU_MS);
+    }
+
+    async function cek(kodeMentah) {
+      const kode = String(kodeMentah || '').trim().toUpperCase();
+      if (!kode) return tampilkanError('Kode pesanan wajib diisi.');
+      tampilkanError('');
+      el('tombolCek').disabled = true;
+      try {
+        const p = await ambilStatus(kode);
+        kodeAktif = p.kode;
+        statusTerakhir = p.status;
+        el('inputKode').value = p.kode;
+        history.replaceState(null, '', '/cek-status?kode=' + encodeURIComponent(p.kode));
+        try { localStorage.setItem('kodePesananTerakhir', p.kode); } catch (_) {}
+        renderHasil(p);
+        if (p.status !== 'Selesai') mulaiPantau();
+      } catch (err) {
+        clearInterval(timerPantau);
+        kodeAktif = null;
+        el('hasil').classList.add('hidden');
+        tampilkanError(err.message);
+      } finally {
+        el('tombolCek').disabled = false;
+      }
+    }
+
+    el('formCek').addEventListener('submit', (e) => {
+      e.preventDefault();
+      cek(el('inputKode').value);
+    });
+
+    el('tombolNotif').addEventListener('click', async () => {
+      const izin = await Notification.requestPermission();
+      el('tombolNotif').classList.add('hidden');
+      tampilkanToast(izin === 'granted'
+        ? 'Notifikasi aktif. Kamu akan diberi tahu saat status berubah (selama halaman ini terbuka).'
+        : 'Notifikasi browser tidak diizinkan.');
+    });
+
+    // Buka langsung dari link (?kode=...) atau kode terakhir yang pernah dicek.
+    let kodeTersimpan = '';
+    try { kodeTersimpan = localStorage.getItem('kodePesananTerakhir') || ''; } catch (_) {}
+    if (KODE_AWAL) cek(KODE_AWAL);
+    else if (kodeTersimpan) el('inputKode').value = kodeTersimpan;
+  </script>
+</body>
+</html>

@@ -6,9 +6,13 @@ const {
   validateIdPesanan,
   validateUbahStatus,
   validateFilterStatus,
+  validateKode,
 } = require('../middlewares/validatePesanan');
 
 const router = express.Router();
+
+// Publik (pelanggan) - F-02 Pelacak Status Cucian
+router.get('/status/:kode', validateKode, pesananController.cekStatus);
 
 // Dasbor pemilik - F-03 Dasbor Manajemen Pesanan
 router.get('/', adminAuth, validateFilterStatus, pesananController.daftar);
