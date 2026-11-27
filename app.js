@@ -45,6 +45,12 @@ app.use((err, req, res, next) => {
   res.status(500).json({ success: false, error: { code: 'INTERNAL_ERROR', message: 'Terjadi kesalahan pada server.' } });
 });
 
-app.listen(config.port, () => {
-  console.log(`${config.appName} berjalan di http://localhost:${config.port}`);
-});
+// Server hanya dinyalakan jika file ini dijalankan langsung (npm start).
+// Saat di-require oleh file test (Supertest), app cukup diekspor saja.
+if (require.main === module) {
+  app.listen(config.port, () => {
+    console.log(`${config.appName} berjalan di http://localhost:${config.port}`);
+  });
+}
+
+module.exports = app;
