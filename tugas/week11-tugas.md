@@ -64,6 +64,9 @@ Target yang diuji secara terpisah (kondisi normal dan kondisi gagal):
 - **models/produkModel** — query SQL & urutan parameter CRUD (dengan stub `db.query`).
 - **services/gemini.service** — context dari database, pembungkusan pesan, penolakan di luar konteks, kebocoran instruksi, dan semua jenis error (timeout, API error, respons kosong/tidak valid, API key belum diisi).
 - **controllers** — respons sukses dan pemetaan error ke status HTTP.
+- **utils/pesanan** — kode pesanan, pembulatan berat & minimal 2 kg, perhitungan total, estimasi selesai, penanda status > 3 jam, normalisasi nomor WhatsApp, tanggal laporan.
+- **middleware validatePesanan & adminAuth** — validasi data pesanan/status/tanggal dan login dasbor pemilik.
+- **services/pesanan & notifikasi** — catat pesanan, cek status (data publik tanpa nomor WA), ubah status, notifikasi WhatsApp (Fonnte di-mock dengan `vi.stubGlobal('fetch')`), laporan pendapatan.
 
 ### Screenshot 1 — Unit Testing
 
@@ -79,6 +82,7 @@ Komponen diuji bersama melalui HTTP request sungguhan (Supertest). Hanya databas
   `GET/POST/PUT/DELETE /api/produk`, database gagal (500), JSON rusak (400), body > 10kb (413), endpoint tidak ada (404).
 - **Fitur Chat AI** — Request chat → rate limiter → validasi input → controller → service Gemini → response.
   Jawaban sukses, context layanan terkirim ke Gemini, pertanyaan di luar konteks, input tidak valid (Gemini tidak dipanggil), database gagal (503), timeout (504), kuota habis (429), rate limit (429).
+- **Pesanan & Notifikasi** (`tests/integration/pesanan.test.js`) — Catat pesanan → cek status pelanggan → ubah status → "Siap Diambil" memicu notifikasi WhatsApp → "Selesai" → laporan pendapatan. Memakai database palsu di memori, termasuk uji login dasbor (401 tanpa password).
 
 ### Screenshot 2 — Integration Testing
 
@@ -94,7 +98,7 @@ Perintah: `npm run coverage`
 
 ![Hasil Code Coverage](img/week11-code-coverage.png)
 
-Hasil: **103 test lulus**, coverage Statements 98.06%, Branches 93.39%, Functions 95.12%, Lines 98.4%.
+Hasil: **277 test lulus** (238 unit, 39 integration), coverage Statements 99.17%, Branches 97.11%, Functions 98.03%, Lines 99.3%.
 
 Bagian yang belum tercakup (sengaja):
 

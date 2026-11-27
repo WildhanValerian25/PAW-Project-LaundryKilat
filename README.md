@@ -8,6 +8,7 @@ Aplikasi web **Laundry Kilat** untuk Praktikum Pemrograman Aplikasi Web (PAW). P
 | Week 8 | Integrasi database PostgreSQL dan CRUD layanan | ✅ Selesai |
 | Week 9 | AI Assistant dengan Google Gemini | ✅ Selesai |
 | Week 11 | Unit testing, integration testing, dan code coverage | ✅ Selesai |
+| Lanjutan PRD | Pesanan: cek status (F-02), dasbor (F-03), notifikasi (F-05), laporan pendapatan (F-07) | ✅ Selesai |
 
 ## Daftar Isi
 
@@ -19,6 +20,7 @@ Aplikasi web **Laundry Kilat** untuk Praktikum Pemrograman Aplikasi Web (PAW). P
 - [Week 8: Database PostgreSQL dan CRUD](#week-8-database-postgresql-dan-crud)
 - [Week 9: AI Assistant dengan Google Gemini](#week-9-ai-assistant-dengan-google-gemini)
 - [Week 11: Unit Testing, Integration Testing, dan Code Coverage](#week-11-unit-testing-integration-testing-dan-code-coverage)
+- [Fitur Pesanan: Cek Status, Dasbor, Notifikasi, Laporan](#fitur-pesanan-cek-status-dasbor-notifikasi-laporan)
 
 ---
 
@@ -51,21 +53,19 @@ Aplikasi web **Laundry Kilat** untuk Praktikum Pemrograman Aplikasi Web (PAW). P
 
    GEMINI_API_KEY=api_key_gemini_kamu
    GEMINI_MODEL=gemini-3.5-flash-lite
-   ```
-   API key Gemini bisa dibuat di https://aistudio.google.com/apikey. File `.env` **tidak di-commit** ke GitHub.
 
-3. **Siapkan database.** Buat database `laundry_db` di PostgreSQL, lalu jalankan:
-   ```sql
-   CREATE TABLE produk (
-     id SERIAL PRIMARY KEY,
-     nama VARCHAR(100) NOT NULL,
-     kategori VARCHAR(50),
-     deskripsi TEXT,
-     harga NUMERIC NOT NULL,
-     satuan VARCHAR(20),
-     estimasi VARCHAR(30)
-   );
+   APP_URL=http://localhost:5173
+   ADMIN_USER=admin
+   ADMIN_PASSWORD=password_dasbor_kamu
+   FONNTE_TOKEN=
    ```
+   API key Gemini bisa dibuat di https://aistudio.google.com/apikey. `ADMIN_PASSWORD` mengunci halaman `/dasbor` (kosongkan hanya untuk development lokal). `FONNTE_TOKEN` opsional untuk notifikasi WhatsApp otomatis. File `.env` **tidak di-commit** ke GitHub.
+
+3. **Siapkan database.** Buat database `laundry_db` di PostgreSQL, lalu buat tabel `produk`, `pesanan`, dan `notifikasi`:
+   ```bash
+   npm run db:migrate
+   ```
+   Isi tabel ada di [database/migrations/](database/migrations/). Perintah ini aman dijalankan berkali-kali.
 
 4. **Jalankan server**
    ```bash
@@ -95,6 +95,16 @@ Test tidak membutuhkan PostgreSQL maupun API key Gemini asli, karena database da
 | PUT | `/api/produk/:id` | Ubah layanan | Week 8 |
 | DELETE | `/api/produk/:id` | Hapus layanan | Week 8 |
 | POST | `/api/chat` | Kirim pertanyaan ke AI Assistant | Week 9 |
+| GET | `/cek-status` | Halaman Cek Status untuk pelanggan | F-02 |
+| GET | `/api/pesanan/status/:kode` | Status pesanan (publik, tanpa nomor WA) | F-02 |
+| GET | `/dasbor` | Dasbor pemilik 🔒 | F-03, F-07 |
+| GET | `/api/pesanan?status=` | Daftar pesanan 🔒 | F-03 |
+| POST | `/api/pesanan` | Catat pesanan baru 🔒 | F-03 |
+| PATCH | `/api/pesanan/:id/status` | Ubah status (+ notifikasi saat "Siap Diambil") 🔒 | F-03, F-05 |
+| POST | `/api/pesanan/:id/notifikasi` | Kirim ulang notifikasi WhatsApp 🔒 | F-05 |
+| GET | `/api/laporan/pendapatan?tanggal=YYYY-MM-DD` | Laporan pendapatan harian + grafik 7 hari 🔒 | F-07 |
+
+🔒 = butuh login pemilik jika `ADMIN_PASSWORD` diisi.
 
 ## Struktur Folder
 
@@ -107,24 +117,38 @@ project/
 ├── controllers/
 │   ├── homeController.js         render halaman utama
 │   ├── apiController.js          CRUD layanan                               (Week 8)
-│   └── chat.controller.js        request dan response chat AI               (Week 9)
+│   ├── chat.controller.js        request dan response chat AI               (Week 9)
+│   ├── pesanan.controller.js     API pesanan & laporan                      (F-02/03/05/07)
+│   └── pageController.js         halaman Cek Status & Dasbor                (F-02/03)
+├── database/
+│   ├── migrations/               SQL tabel produk, pesanan, notifikasi
+│   └── migrate.js                npm run db:migrate
 ├── middlewares/
 │   ├── logger.js                 logger request HTTP                        (Week 7)
 │   ├── validateChatInput.js      validasi input dan prompt injection        (Week 9)
-│   └── chatRateLimiter.js        pembatas jumlah request chat               (Week 9)
+│   ├── chatRateLimiter.js        pembatas jumlah request chat               (Week 9)
+│   ├── validatePesanan.js        validasi data pesanan, status, tanggal     (F-02/03/07)
+│   └── adminAuth.js              login dasbor pemilik (Basic Auth)          (F-03)
 ├── models/
-│   └── produkModel.js            query tabel produk                         (Week 8)
+│   ├── produkModel.js            query tabel produk                         (Week 8)
+│   ├── pesananModel.js           query tabel pesanan & laporan              (F-02/03/07)
+│   └── notifikasiModel.js        riwayat notifikasi                         (F-05)
 ├── routes/
 │   ├── index.js                  penggabung semua route
 │   ├── web.js                    route halaman
 │   ├── api.js                    route API dan CRUD
-│   └── chat.routes.js            route AI Assistant                         (Week 9)
+│   ├── chat.routes.js            route AI Assistant                         (Week 9)
+│   ├── pesanan.routes.js         route pesanan                              (F-02/03/05)
+│   └── laporan.routes.js         route laporan pendapatan                   (F-07)
 ├── services/
-│   └── gemini.service.js         komunikasi Gemini dan pemrosesan context   (Week 9)
+│   ├── gemini.service.js         komunikasi Gemini dan pemrosesan context   (Week 9)
+│   ├── pesanan.service.js        logika pesanan, status, laporan            (F-02/03/07)
+│   └── notifikasi.service.js     notifikasi WhatsApp (Fonnte / wa.me)       (F-05)
 ├── utils/
 │   ├── format.js                 format rupiah dan waktu
-│   └── promptGuard.js            pembersih teks dan pola prompt injection   (Week 9)
-├── views/                        template EJS (CRUD + widget chat)
+│   ├── promptGuard.js            pembersih teks dan pola prompt injection   (Week 9)
+│   └── pesanan.js                kode pesanan, biaya, estimasi, nomor WA    (F-02/03)
+├── views/                        template EJS (layanan + chat, cek-status, dasbor)
 ├── tests/                        unit test, integration test, fixtures, setup (Week 11)
 ├── tugas/                        dokumentasi tugas, termasuk week11-tugas.md  (Week 11)
 ├── vitest.config.js              konfigurasi Vitest dan coverage             (Week 11)
@@ -373,10 +397,10 @@ Menambahkan pengujian otomatis dengan **Vitest** dan **Supertest**, lalu menguku
 ```
 tests/
 ├── unit/
-│   ├── controllers/      apiController, homeController, chat.controller
-│   ├── services/         gemini.service
-│   ├── models/           produkModel
-│   └── utils/            format, promptGuard, logger, validateChatInput, chatRateLimiter
+│   ├── controllers/      apiController, homeController, chat.controller, pesanan.controller, pageController
+│   ├── services/         gemini.service, pesanan.service, notifikasi.service
+│   ├── models/           produkModel, pesananModel, notifikasiModel
+│   └── utils/            format, promptGuard, pesanan, logger, validateChatInput, chatRateLimiter, validatePesanan, adminAuth
 ├── integration/          pengujian endpoint API dan alur antarbagian aplikasi
 ├── fixtures/             data contoh layanan dan respons Gemini
 └── setup/                konfigurasi awal sebelum test dijalankan
@@ -396,6 +420,8 @@ tests/
 | `controllers/chat.controller` | Pemetaan error service menjadi status HTTP |
 | `services/gemini.service` | Context dari database, guardrail jawaban AI, dan penanganan error Gemini |
 | `models/produkModel` | Query SQL memakai parameter `$1`, `$2` |
+| `utils/pesanan`, `middlewares/validatePesanan`, `middlewares/adminAuth` | Kode pesanan, minimal 2 kg, estimasi, nomor WA, validasi pesanan, login dasbor |
+| `services/pesanan.service`, `services/notifikasi.service` | Catat & ubah status pesanan, data publik cek status, notifikasi WhatsApp (fetch di-mock), laporan pendapatan |
 
 ### Skenario integration testing
 
@@ -403,21 +429,22 @@ tests/
 |---|---|
 | CRUD layanan | Request API → route → controller → model/database (mock) → response |
 | Chat AI | Request chat → validasi input → controller → service Gemini (mock) → response |
+| Pesanan & laporan | Catat pesanan → cek status → ubah status → notifikasi "Siap Diambil" → laporan pendapatan (database palsu di memori) |
 | Halaman dan error | Request halaman → route → controller → view EJS, serta penanganan URL tidak terdaftar |
 
 ### Hasil
 
 | Jenis pengujian | File test | Jumlah test | Hasil |
 |---|---|---|---|
-| Unit testing | 10 | 78 | ✅ Lulus |
-| Integration testing | ISI | ISI | ✅ Lulus |
+| Unit testing | 17 | 238 | ✅ Lulus |
+| Integration testing | 3 | 39 | ✅ Lulus |
 
 | Coverage | Persentase |
 |---|---|
-| Statements | ISI% |
-| Branches | ISI% |
-| Functions | ISI% |
-| Lines | ISI% |
+| Statements | 99.17% |
+| Branches | 97.11% |
+| Functions | 98.03% |
+| Lines | 99.3% |
 
 Screenshot hasil unit testing, integration testing, dan code coverage ada di [`tugas/week11-tugas.md`](tugas/week11-tugas.md).
 
@@ -432,3 +459,28 @@ Screenshot hasil unit testing, integration testing, dan code coverage ada di [`t
 - [x] Code coverage diukur (Statements, Branches, Functions, Lines)
 - [x] Screenshot hasil pengujian dimasukkan ke `tugas/week11-tugas.md`
 - [x] Perubahan telah di-commit dan di-push ke GitHub
+
+---
+
+## Fitur Pesanan: Cek Status, Dasbor, Notifikasi, Laporan
+
+Melanjutkan fitur berstatus "Belum" di PRD v1.1. F-08 Antar-Jemput tidak dikerjakan (Won't).
+
+| ID | Fitur | User story | Halaman |
+|---|---|---|---|
+| F-02 | Pelacak Status Cucian | US-02 | `/cek-status` |
+| F-03 | Dasbor Manajemen Pesanan | US-03 | `/dasbor` tab **Pesanan** |
+| F-05 | Notifikasi Status Cucian | US-04 | otomatis saat status menjadi "Siap Diambil" |
+| F-07 | Laporan Pendapatan Harian | US-05 | `/dasbor` tab **Laporan Pendapatan** |
+
+### Alur
+
+1. **Pemilik mencatat pesanan** di `/dasbor`: nama, nomor WhatsApp, layanan, dan jumlah. Harga dan estimasi diambil dari data layanan. Berat kiloan dibulatkan ke 0,5 kg dengan minimal 2 kg, sesuai info toko. Sistem membuat **kode pesanan** acak (contoh `LK-7K2QXM`) yang bisa langsung dikirim ke pelanggan lewat WhatsApp.
+2. **Pelanggan mengecek status** di `/cek-status` dengan kode tersebut. Status ditampilkan sebagai langkah *Antre → Dicuci → Dijemur → Siap Diambil → Selesai* beserta estimasi selesai. Nomor WhatsApp dan nama lengkap pelanggan tidak ditampilkan di halaman publik.
+3. **Pemilik mengubah status** dengan tombol "Ubah Status". Perubahan langsung terlihat di halaman Cek Status. Pesanan yang statusnya tidak diperbarui lebih dari 3 jam diberi tanda ⚠ (mitigasi risiko di PRD).
+4. **Notifikasi** dikirim saat status menjadi "Siap Diambil":
+   - **WhatsApp otomatis** lewat [Fonnte](https://fonnte.com) jika `FONNTE_TOKEN` diisi.
+   - **Link WhatsApp manual** (`wa.me` berisi pesan siap kirim) jika token kosong atau pengiriman gagal.
+   - **In-app**: halaman Cek Status memeriksa status setiap 20 detik dan menampilkan pemberitahuan (dan notifikasi browser jika diizinkan) dalam waktu kurang dari 1 menit.
+   - Setiap notifikasi dicatat di tabel `notifikasi`.
+5. **Laporan pendapatan** menampilkan total nominal dan jumlah pesanan berstatus "Selesai" pada tanggal yang dipilih (zona waktu `Asia/Jakarta`), grafik pendapatan 7 hari, dan rincian pesanannya.
