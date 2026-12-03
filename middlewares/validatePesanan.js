@@ -7,10 +7,13 @@ const {
   tanggalValid,
 } = require('../utils/pesanan');
 
+const { sanitasiTeks } = require('../utils/sanitize');
+
 const tolak = (res, status, code, message) =>
   res.status(status).json({ success: false, error: { code, message } });
 
-const teks = (nilai) => (typeof nilai === 'string' ? nilai.trim().replace(/\s+/g, ' ') : '');
+// Week 12: teks disanitasi (spasi berlebih, karakter kontrol, dan tag HTML dibuang).
+const teks = (nilai, opsi) => (typeof nilai === 'string' ? sanitasiTeks(nilai, opsi) : '');
 
 // Terima 3, "3", atau "3,5".
 const angka = (nilai) => {
@@ -44,7 +47,7 @@ const validateBuatPesanan = (req, res, next) => {
     return tolak(res, 400, 'JUMLAH_INVALID', 'Jumlah harus lebih dari 0 dan maksimal 1000.');
   }
 
-  const catatan = teks(body.catatan);
+  const catatan = teks(body.catatan, { barisBaru: true });
   if (catatan.length > 300) {
     return tolak(res, 400, 'CATATAN_INVALID', 'Catatan maksimal 300 karakter.');
   }

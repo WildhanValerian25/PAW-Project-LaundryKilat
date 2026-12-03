@@ -2,6 +2,8 @@
 // Frontend boleh punya atribut required/min/maxlength, tetapi itu bisa dilewati
 // (misalnya lewat Postman/curl). Karena itu backend tetap memeriksa semua data,
 // dan data yang tidak valid ditolak SEBELUM menyentuh database.
+// Teks juga disanitasi (spasi berlebih & tag HTML dibuang) sebelum diperiksa panjangnya.
+const { sanitasiTeks } = require('../utils/sanitize');
 
 const LABEL = {
   nama: 'Nama layanan',
@@ -25,7 +27,10 @@ const HARGA_MAKS = 10000000; // Rp10.000.000
 const tolak = (res, field, message, status = 400) =>
   res.status(status).json({ success: false, error: { code: 'VALIDATION_ERROR', field, message } });
 
-const bersihkan = (teks) => teks.trim().replace(/\s+/g, ' ');
+// Pesan untuk teks yang kosong setelah disanitasi: hanya spasi -> "wajib diisi",
+// hanya tag HTML (misal "<img src=x onerror=...>") -> ditolak dengan pesan khusus.
+const pesanKosong = (field, asli) =>
+  asli.trim() ? `${LABEL[field]} tidak boleh hanya berisi tag HTML.` : `${LABEL[field]} wajib diisi.`;
 
 const kosong = (nilai) => nilai === undefined || nilai === null || nilai === '';
 
@@ -61,9 +66,9 @@ const validateProduk = (req, res, next) => {
     }
 
     if (typeof nilai !== 'string') return tolak(res, field, `${LABEL[field]} harus berupa teks.`);
-    const bersih = bersihkan(nilai);
+    const bersih = sanitasiTeks(nilai);
     const [min, maks] = BATAS_TEKS[field];
-    if (bersih.length === 0) return tolak(res, field, `${LABEL[field]} wajib diisi.`);
+    if (bersih.length === 0) return tolak(res, field, pesanKosong(field, nilai));
     if (bersih.length < min || bersih.length > maks) {
       return tolak(res, field, `${LABEL[field]} harus ${min}-${maks} karakter.`);
     }
@@ -74,7 +79,7 @@ const validateProduk = (req, res, next) => {
   let deskripsi = body.deskripsi;
   if (kosong(deskripsi)) deskripsi = '';
   if (typeof deskripsi !== 'string') return tolak(res, 'deskripsi', 'Deskripsi harus berupa teks.');
-  deskripsi = bersihkan(deskripsi);
+  deskripsi = sanitasiTeks(deskripsi, { barisBaru: true });
   if (deskripsi.length > MAKS_DESKRIPSI) {
     return tolak(res, 'deskripsi', `Deskripsi maksimal ${MAKS_DESKRIPSI} karakter.`);
   }

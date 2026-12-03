@@ -34,6 +34,13 @@ describe('middlewares/validatePesanan - validateBuatPesanan', () => {
     expect(req.pesananInput.estimasi_selesai).toEqual(new Date('2026-11-30T10:00:00Z'));
   });
 
+  it('Week 12: nama dan catatan disanitasi (tag HTML dibuang)', () => {
+    const req = { body: { ...inputPesanan, nama_pelanggan: ' <b>Ali</b>  Subianto ', catatan: '<script>x</script>pisah  \n  putih' } };
+    v.validateBuatPesanan(req, buatRes(), vi.fn());
+    expect(req.pesananInput.nama_pelanggan).toBe('Ali Subianto');
+    expect(req.pesananInput.catatan).toBe('xpisah\nputih');
+  });
+
   it('catatan kosong disimpan sebagai null', () => {
     const req = { body: { ...inputPesanan, catatan: '   ' } };
     v.validateBuatPesanan(req, buatRes(), vi.fn());

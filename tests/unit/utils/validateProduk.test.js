@@ -109,6 +109,29 @@ describe('middlewares/validateProduk - Week 12 validasi server-side', () => {
   });
 });
 
+describe('middlewares/validateProduk - sanitasi sebelum disimpan', () => {
+  it('membuang spasi berlebih dan tag HTML', () => {
+    const { req } = jalankan({
+      ...valid,
+      nama: '   Rizki Ramadan   ',
+      kategori: '<b>tes</b>',
+      deskripsi: '  Cuci   <i>bersih</i>  \n\n\n  wangi ',
+    });
+    expect(req.produkInput).toMatchObject({ nama: 'Rizki Ramadan', kategori: 'tes', deskripsi: 'Cuci bersih\n\nwangi' });
+  });
+
+  it('menolak nama yang hanya berisi tag HTML (payload XSS)', () => {
+    const { error, next } = jalankan({ ...valid, nama: '<img src=x onerror=alert(1)>' });
+    expect(next).not.toHaveBeenCalled();
+    expect(error).toMatchObject({ field: 'nama', message: 'Nama layanan tidak boleh hanya berisi tag HTML.' });
+  });
+
+  it('panjang diperiksa setelah sanitasi', () => {
+    // 1 huruf + tag -> setelah sanitasi hanya "A" (kurang dari 2 karakter)
+    expect(jalankan({ ...valid, nama: '<b>A</b>' }).error.field).toBe('nama');
+  });
+});
+
 describe('middlewares/validateProduk - validateIdProduk', () => {
   it('meloloskan id angka positif', () => {
     const req = { params: { id: '7' } };

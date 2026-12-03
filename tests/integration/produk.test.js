@@ -82,6 +82,18 @@ describe('Integration: CRUD /api/produk', () => {
     expect(query).not.toHaveBeenCalled();
   });
 
+  it('POST /api/produk menyimpan data yang sudah disanitasi (Week 12)', async () => {
+    query.mockImplementation(async (sql, nilai) => ({ rows: [{ id: 9, nama: nilai[0], kategori: nilai[1] }] }));
+
+    const res = await request(app)
+      .post('/api/produk')
+      .send({ ...produkBaru, nama: '   Rizki Ramadan   ', kategori: '<b>tes</b>' });
+
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ nama: 'Rizki Ramadan', kategori: 'tes' });
+    expect(query.mock.calls[0][1].slice(0, 2)).toEqual(['Rizki Ramadan', 'tes']);
+  });
+
   it('PUT/DELETE dengan id tidak ada -> 404, id tidak valid -> 400', async () => {
     query.mockResolvedValue({ rows: [] });
     expect((await request(app).put('/api/produk/99').send(produkBaru)).status).toBe(404);
