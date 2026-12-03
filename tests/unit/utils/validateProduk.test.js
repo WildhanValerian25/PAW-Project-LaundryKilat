@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { buatRes } from '../../setup/http-mocks.js';
 
 const require = createRequire(import.meta.url);
-const { validateProduk, validateIdProduk } = require('../../../middlewares/validateProduk');
+const { validateProduk, validateIdProduk, validateCari } = require('../../../middlewares/validateProduk');
 
 const valid = {
   nama: 'Cuci Kering Setrika',
@@ -147,5 +147,36 @@ describe('middlewares/validateProduk - validateIdProduk', () => {
     validateIdProduk({ params: { id } }, res, next);
     expect(next).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(400);
+  });
+});
+
+describe('middlewares/validateProduk - validateCari (Week 12)', () => {
+  const cari = (query) => {
+    const req = { query };
+    const res = buatRes();
+    const next = vi.fn();
+    validateCari(req, res, next);
+    return { req, res, next };
+  };
+
+  it('tanpa ?q= diloloskan tanpa kata kunci', () => {
+    const { req, next } = cari({});
+    expect(next).toHaveBeenCalledOnce();
+    expect(req.kataKunci).toBeUndefined();
+  });
+
+  it('kata kunci disanitasi, payload SQL injection tetap diteruskan sebagai teks biasa', () => {
+    expect(cari({ q: '  kiloan  ' }).req.kataKunci).toBe('kiloan');
+    expect(cari({ q: "' OR '1'='1" }).req.kataKunci).toBe("' OR '1'='1");
+  });
+
+  it('menolak q berupa array (?q=a&q=b)', () => {
+    const { res, next } = cari({ q: ['a', 'b'] });
+    expect(next).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(400);
+  });
+
+  it('menolak kata kunci lebih dari 100 karakter', () => {
+    expect(cari({ q: 'x'.repeat(101) }).res.status).toHaveBeenCalledWith(400);
   });
 });

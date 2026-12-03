@@ -17,6 +17,22 @@ describe('models/produkModel', () => {
     expect(query).toHaveBeenCalledWith('SELECT * FROM produk ORDER BY id ASC');
   });
 
+  it('searchProducts (Week 12): kata kunci dikirim sebagai parameter, bukan digabung ke SQL', async () => {
+    const query = stubQuery([]);
+    const payload = "' OR '1'='1";
+    await ProdukModel.searchProducts(payload);
+    const [sql, nilai] = query.mock.calls[0];
+    expect(sql).toMatch(/nama ILIKE \$1 OR kategori ILIKE \$1 OR deskripsi ILIKE \$1/);
+    expect(sql).not.toContain(payload); // payload TIDAK pernah masuk ke teks SQL
+    expect(nilai).toEqual([`%${payload}%`]);
+  });
+
+  it('searchProducts meng-escape wildcard LIKE (% dan _) dan backslash', async () => {
+    const query = stubQuery([]);
+    await ProdukModel.searchProducts('100%_a\\b');
+    expect(query.mock.calls[0][1]).toEqual(['%100\\%\\_a\\\\b%']);
+  });
+
   it('getProductById memakai parameter $1 dan mengembalikan satu baris', async () => {
     const query = stubQuery([daftarProduk[1]]);
     const hasil = await ProdukModel.getProductById(2);

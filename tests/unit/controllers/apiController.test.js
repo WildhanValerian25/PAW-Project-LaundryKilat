@@ -15,6 +15,16 @@ describe('controllers/apiController', () => {
     expect(res.json).toHaveBeenCalledWith(daftarProduk);
   });
 
+  it('produk: memakai pencarian jika ada kata kunci (Week 12)', async () => {
+    vi.spyOn(ProdukModel, 'searchProducts').mockResolvedValue([daftarProduk[0]]);
+    const semua = vi.spyOn(ProdukModel, 'getAllProducts');
+    const res = buatRes();
+    await apiController.produk({ query: { q: 'kiloan' }, kataKunci: 'kiloan' }, res);
+    expect(ProdukModel.searchProducts).toHaveBeenCalledWith('kiloan');
+    expect(semua).not.toHaveBeenCalled();
+    expect(res.json).toHaveBeenCalledWith([daftarProduk[0]]);
+  });
+
   it('create: memakai data yang sudah divalidasi (req.produkInput) dan membalas 201', async () => {
     vi.spyOn(ProdukModel, 'createProduct').mockResolvedValue({ id: 3, ...produkBaru });
     const res = buatRes();

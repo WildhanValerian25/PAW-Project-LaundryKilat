@@ -16,10 +16,13 @@ const tidakDitemukan = (res) =>
     error: { code: 'PRODUK_NOT_FOUND', message: 'Layanan tidak ditemukan.' },
   });
 
-// GET /api/produk (Menampilkan semua data ke Frontend)
+// GET /api/produk           -> semua layanan
+// GET /api/produk?q=kiloan  -> pencarian (Week 12, query berparameter)
 exports.produk = async (req, res) => {
   try {
-    const data = await ProdukModel.getAllProducts();
+    const data = req.kataKunci
+      ? await ProdukModel.searchProducts(req.kataKunci)
+      : await ProdukModel.getAllProducts();
     res.json(data); // Kirim langsung array datanya agar frontend bisa melakukan .forEach()
   } catch (err) {
     errorServer(res, 'memuat layanan', err);

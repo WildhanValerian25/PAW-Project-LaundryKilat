@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><%= typeof judul !== 'undefined' ? judul : 'Laundry Kilat - Manajemen Layanan' %></title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.tailwindcss.com" nonce="<%= cspNonce %>"></script>
 </head>
 <body class="bg-slate-50 text-slate-700 font-sans pb-20">
     
@@ -13,7 +13,7 @@
         <nav class="flex items-center gap-4 text-sm font-semibold">
             <a href="/cek-status" class="text-slate-500 hover:text-slate-800">Cek Status</a>
             <a href="/dasbor" class="text-slate-500 hover:text-slate-800">Dasbor</a>
-            <button type="button" onclick="bukaChat()" class="text-blue-600 hover:text-blue-700 flex items-center gap-2">
+            <button type="button" id="tombolChatHeader" class="text-blue-600 hover:text-blue-700 flex items-center gap-2">
                 <span class="h-2 w-2 rounded-full bg-emerald-500"></span> Tanya Asisten AI
             </button>
         </nav>
@@ -65,114 +65,151 @@
                         
                         <div class="flex gap-2 mt-2">
                             <button type="submit" class="flex-1 bg-blue-600 text-white py-2 rounded text-sm font-semibold hover:bg-blue-700 transition">Simpan</button>
-                            <button type="button" onclick="resetForm()" class="flex-1 bg-slate-200 text-slate-700 py-2 rounded text-sm font-semibold hover:bg-slate-300 transition">Batal</button>
+                            <button type="button" id="tombolBatal" class="flex-1 bg-slate-200 text-slate-700 py-2 rounded text-sm font-semibold hover:bg-slate-300 transition">Batal</button>
                         </div>
                     </form>
                 </div>
 
                 <!-- Grid Data Layanan Laundry -->
                 <div class="col-span-2">
+                    <!-- Week 12: pencarian layanan (query berparameter di backend) -->
+                    <form id="formCari" role="search" class="flex gap-2 mb-4">
+                        <label for="inputCari" class="sr-only">Cari layanan</label>
+                        <input id="inputCari" type="search" maxlength="100" placeholder="Cari layanan, kategori, atau deskripsi..."
+                            class="flex-1 p-2 border rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-200 focus:outline-none">
+                        <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition">Cari</button>
+                    </form>
+                    <p id="infoCari" class="hidden text-xs text-slate-500 mb-3"></p>
                     <div id="product-container" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
                 </div>
             </div>
         </section>
     </main>
 
-    <script>
+    <script nonce="<%= cspNonce %>">
         const API_URL = '/api/produk';
         const crudForm = document.getElementById('crudForm');
-        
-        // READ - Mengambil dan Menampilkan Data
-        async function fetchProducts() {
-            const container = document.getElementById('product-container');
-            try {
-                const res = await fetch(API_URL);
-                const products = await res.json();
-                container.innerHTML = '';
+        const container = document.getElementById('product-container');
+        let daftarProduk = [];
 
-                products.forEach(p => {
-                    container.innerHTML += `
-                        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition flex flex-col justify-between">
-                            <div>
-                                <div class="flex justify-between items-start mb-2">
-                                    <span class="text-xs font-semibold px-2.5 py-0.5 rounded bg-blue-50 text-blue-600">${p.kategori || 'Umum'}</span>
-                                    <span class="text-xs text-slate-400">⏱️ ${p.estimasi || '-'}</span>
-                                </div>
-                                <h3 class="text-base font-bold text-slate-800 mb-1">${p.nama}</h3>
-                                <p class="text-xs text-slate-500 mb-4 line-clamp-2">${p.deskripsi || '-'}</p>
-                            </div>
+        // Week 12: semua data dari database di-escape sebelum masuk ke HTML.
+        // Tanpa ini, nama layanan seperti <img src=x onerror=alert(1)> akan
+        // dijalankan browser setiap kali halaman dibuka (stored XSS).
+        function escapeHtml(nilai) {
+            return String(nilai ?? '').replace(/[&<>"']/g, (c) => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+            }[c]));
+        }
 
-                            <div>
-                                <div class="text-lg font-bold text-blue-600 mb-3">
-                                    Rp ${Number(p.harga).toLocaleString('id-ID')} <span class="text-xs font-normal text-slate-400">/ ${p.satuan}</span>
-                                </div>
-
-                                <div class="flex gap-2 border-t pt-3 border-slate-100">
-                                    <button onclick="editProduct(${p.id}, '${escapeQuotes(p.nama)}', '${escapeQuotes(p.kategori)}', ${p.harga}, '${escapeQuotes(p.satuan)}', '${escapeQuotes(p.estimasi)}', '${escapeQuotes(p.deskripsi)}')" class="flex-1 text-xs bg-amber-50 text-amber-700 py-1.5 rounded font-medium hover:bg-amber-100 transition">Edit</button>
-                                    <button onclick="deleteProduct(${p.id})" class="flex-1 text-xs bg-red-50 text-red-600 py-1.5 rounded font-medium hover:bg-red-100 transition">Hapus</button>
-                                </div>
-                            </div>
+        function kartuProduk(p) {
+            return `
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition flex flex-col justify-between">
+                    <div>
+                        <div class="flex justify-between items-start mb-2">
+                            <span class="text-xs font-semibold px-2.5 py-0.5 rounded bg-blue-50 text-blue-600">${escapeHtml(p.kategori || 'Umum')}</span>
+                            <span class="text-xs text-slate-400">⏱️ ${escapeHtml(p.estimasi || '-')}</span>
                         </div>
-                    `;
-                });
+                        <h3 class="text-base font-bold text-slate-800 mb-1 break-words">${escapeHtml(p.nama)}</h3>
+                        <p class="text-xs text-slate-500 mb-4 line-clamp-2 break-words">${escapeHtml(p.deskripsi || '-')}</p>
+                    </div>
+                    <div>
+                        <div class="text-lg font-bold text-blue-600 mb-3">
+                            Rp ${Number(p.harga).toLocaleString('id-ID')} <span class="text-xs font-normal text-slate-400">/ ${escapeHtml(p.satuan)}</span>
+                        </div>
+                        <div class="flex gap-2 border-t pt-3 border-slate-100">
+                            <button type="button" data-aksi="edit" data-id="${Number(p.id)}" class="flex-1 text-xs bg-amber-50 text-amber-700 py-1.5 rounded font-medium hover:bg-amber-100 transition">Edit</button>
+                            <button type="button" data-aksi="hapus" data-id="${Number(p.id)}" class="flex-1 text-xs bg-red-50 text-red-600 py-1.5 rounded font-medium hover:bg-red-100 transition">Hapus</button>
+                        </div>
+                    </div>
+                </div>`;
+        }
+
+        // READ - Mengambil dan Menampilkan Data (opsional dengan kata kunci pencarian)
+        async function fetchProducts() {
+            const kata = document.getElementById('inputCari').value.trim();
+            const url = kata ? `${API_URL}?q=${encodeURIComponent(kata)}` : API_URL;
+            const info = document.getElementById('infoCari');
+            try {
+                const res = await fetch(url);
+                const body = await res.json();
+                if (!res.ok) throw new Error((body.error && body.error.message) || 'Gagal memuat data.');
+                daftarProduk = body;
+                container.innerHTML = daftarProduk.length
+                    ? daftarProduk.map(kartuProduk).join('')
+                    : '<p class="text-sm text-slate-400">Tidak ada layanan yang cocok.</p>';
+                // Kata kunci ditampilkan dengan textContent, bukan innerHTML.
+                info.textContent = kata ? `${daftarProduk.length} hasil untuk "${kata}"` : '';
+                info.classList.toggle('hidden', !kata);
             } catch (err) {
-                console.error("Gagal load data", err);
+                console.error('Gagal load data', err);
                 container.innerHTML = '<p class="text-red-500 text-sm">Gagal memuat data dari server.</p>';
             }
         }
 
-        function escapeQuotes(str) {
-            if (!str) return '';
-            return String(str).replace(/'/g, "\\'");
-        }
-
-        // CREATE & UPDATE
-crudForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const id = document.getElementById('crudId').value;
-    const payload = {
-        nama: document.getElementById('crudNama').value,
-        kategori: document.getElementById('crudKategori').value,
-        harga: parseFloat(document.getElementById('crudHarga').value),
-        satuan: document.getElementById('crudSatuan').value,
-        estimasi: document.getElementById('crudEstimasi').value,
-        deskripsi: document.getElementById('crudDeskripsi').value
-    };
-
-    const method = id ? 'PUT' : 'POST';
-    const endpoint = id ? `${API_URL}/${id}` : API_URL;
-
-    try {
-        const response = await fetch(endpoint, {
-            method: method,
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
+        document.getElementById('formCari').addEventListener('submit', (e) => {
+            e.preventDefault();
+            fetchProducts();
         });
 
-        if (!response.ok) {
-            const errData = await response.json().catch(() => ({}));
-            const pesan = (errData.error && errData.error.message) || response.statusText;
-            alert(`Gagal menyimpan data: ${pesan}`);
-            return;
-        }
+        // Tombol Edit/Hapus: event delegation memakai data-id (tanpa onclick inline,
+        // sehingga data layanan tidak pernah disisipkan ke dalam kode JavaScript).
+        container.addEventListener('click', (e) => {
+            const tombol = e.target.closest('button[data-aksi]');
+            if (!tombol) return;
+            const id = Number(tombol.dataset.id);
+            if (tombol.dataset.aksi === 'edit') editProduct(id);
+            if (tombol.dataset.aksi === 'hapus') deleteProduct(id);
+        });
 
-        resetForm();
-        fetchProducts(); // Refresh Grid Data
-    } catch (err) {
-        alert(`Terjadi kesalahan jaringan: ${err.message}`);
-    }
-});
+        // CREATE & UPDATE
+        crudForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('crudId').value;
+            const payload = {
+                nama: document.getElementById('crudNama').value,
+                kategori: document.getElementById('crudKategori').value,
+                harga: parseFloat(document.getElementById('crudHarga').value),
+                satuan: document.getElementById('crudSatuan').value,
+                estimasi: document.getElementById('crudEstimasi').value,
+                deskripsi: document.getElementById('crudDeskripsi').value
+            };
 
-        // Setup Form untuk EDIT
-        function editProduct(id, nama, kategori, harga, satuan, estimasi, deskripsi) {
-            document.getElementById('formTitle').textContent = "Edit Layanan";
-            document.getElementById('crudId').value = id;
-            document.getElementById('crudNama').value = nama;
-            document.getElementById('crudKategori').value = kategori;
-            document.getElementById('crudHarga').value = harga;
-            document.getElementById('crudSatuan').value = satuan;
-            document.getElementById('crudEstimasi').value = estimasi;
-            document.getElementById('crudDeskripsi').value = deskripsi || '';
+            const method = id ? 'PUT' : 'POST';
+            const endpoint = id ? `${API_URL}/${id}` : API_URL;
+
+            try {
+                const response = await fetch(endpoint, {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    const errData = await response.json().catch(() => ({}));
+                    const pesan = (errData.error && errData.error.message) || response.statusText;
+                    alert(`Gagal menyimpan data: ${pesan}`);
+                    return;
+                }
+
+                resetForm();
+                fetchProducts(); // Refresh Grid Data
+            } catch (err) {
+                alert(`Terjadi kesalahan jaringan: ${err.message}`);
+            }
+        });
+
+        // Setup Form untuk EDIT: data diambil dari array, lalu diisi lewat .value (aman).
+        function editProduct(id) {
+            const p = daftarProduk.find((item) => Number(item.id) === id);
+            if (!p) return;
+            document.getElementById('formTitle').textContent = 'Edit Layanan';
+            document.getElementById('crudId').value = p.id;
+            document.getElementById('crudNama').value = p.nama || '';
+            document.getElementById('crudKategori').value = p.kategori || '';
+            document.getElementById('crudHarga').value = Number(p.harga);
+            document.getElementById('crudSatuan').value = p.satuan || '';
+            document.getElementById('crudEstimasi').value = p.estimasi || '';
+            document.getElementById('crudDeskripsi').value = p.deskripsi || '';
         }
 
         // DELETE
@@ -186,14 +223,15 @@ crudForm.addEventListener('submit', async (e) => {
         function resetForm() {
             crudForm.reset();
             document.getElementById('crudId').value = '';
-            document.getElementById('formTitle').textContent = "Tambah Layanan Baru";
+            document.getElementById('formTitle').textContent = 'Tambah Layanan Baru';
         }
+        document.getElementById('tombolBatal').addEventListener('click', resetForm);
 
         fetchProducts();
     </script>
     <!-- ================= Week 9: AI Assistant (Gemini) ================= -->
     <!-- Tombol melayang untuk membuka chat -->
-    <button id="chatToggle" type="button" onclick="bukaChat()" aria-label="Buka asisten AI"
+    <button id="chatToggle" type="button" aria-label="Buka asisten AI"
         class="fixed bottom-5 right-5 z-40 flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm pl-4 pr-5 py-3 rounded-full shadow-lg transition">
         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.86 9.86 0 01-4-.8L3 20l1.3-3.9A7.6 7.6 0 013 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
@@ -214,7 +252,7 @@ crudForm.addEventListener('submit', async (e) => {
                     <p class="text-xs text-blue-100">Menjawab seputar layanan, harga, dan estimasi</p>
                 </div>
             </div>
-            <button type="button" onclick="tutupChat()" aria-label="Tutup chat" class="p-1 rounded hover:bg-white/20 transition">
+            <button type="button" id="tombolTutupChat" aria-label="Tutup chat" class="p-1 rounded hover:bg-white/20 transition">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
                 </svg>  
@@ -256,7 +294,7 @@ crudForm.addEventListener('submit', async (e) => {
         </form>
     </section>
 
-    <script>
+    <script nonce="<%= cspNonce %>">
         // ===== Week 9: AI Assistant =====
         const CHAT_URL = '/api/chat';
         const MAKS_KARAKTER = 500;
@@ -281,6 +319,11 @@ crudForm.addEventListener('submit', async (e) => {
             chatPanel.classList.remove('flex');
             chatToggle.classList.remove('hidden');
         }
+
+        // Week 12: event listener menggantikan atribut onclick inline (diblokir CSP).
+        chatToggle.addEventListener('click', bukaChat);
+        document.getElementById('tombolChatHeader').addEventListener('click', bukaChat);
+        document.getElementById('tombolTutupChat').addEventListener('click', tutupChat);
 
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && !chatPanel.classList.contains('hidden')) tutupChat();

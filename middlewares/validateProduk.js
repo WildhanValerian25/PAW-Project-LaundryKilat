@@ -98,4 +98,19 @@ const validateIdProduk = (req, res, next) => {
   next();
 };
 
-module.exports = { validateProduk, validateIdProduk, HARGA_MAKS };
+// GET /api/produk?q=kata (pencarian layanan)
+const MAKS_KATA_KUNCI = 100;
+const validateCari = (req, res, next) => {
+  const { q } = req.query;
+  if (q === undefined) return next();
+  // ?q=a&q=b membuat q berupa array; hanya satu kata kunci teks yang diterima.
+  if (typeof q !== 'string') return tolak(res, 'q', 'Kata kunci pencarian harus berupa teks.');
+  const kata = sanitasiTeks(q);
+  if (kata.length > MAKS_KATA_KUNCI) {
+    return tolak(res, 'q', `Kata kunci maksimal ${MAKS_KATA_KUNCI} karakter.`);
+  }
+  req.kataKunci = kata;
+  next();
+};
+
+module.exports = { validateProduk, validateIdProduk, validateCari, HARGA_MAKS };

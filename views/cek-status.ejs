@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title><%= judul %></title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.tailwindcss.com" nonce="<%= cspNonce %>"></script>
 </head>
 <body class="bg-slate-50 text-slate-700 font-sans min-h-screen">
   <%- include('partials/nav', { aktif: 'cek-status' }) %>
@@ -64,7 +64,7 @@
 
   <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 max-w-sm w-[calc(100%-2rem)] p-4 rounded-xl bg-slate-900 text-white text-sm shadow-lg" role="status"></div>
 
-  <script>
+  <script nonce="<%= cspNonce %>">
     const KODE_AWAL = <%- JSON.stringify(kodeAwal) %>;
     const ZONA_WAKTU = <%- JSON.stringify(zonaWaktu) %>;
     const INTERVAL_PANTAU_MS = 20000;

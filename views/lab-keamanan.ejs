@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= judul %></title>
+  <script src="https://cdn.tailwindcss.com" nonce="<%= cspNonce %>"></script>
+</head>
+<body class="bg-slate-50 text-slate-700 font-sans min-h-screen">
+  <%- include('partials/nav', { aktif: 'lab' }) %>
+
+  <main class="max-w-4xl mx-auto px-4 sm:px-5 py-8">
+    <p class="text-xs font-semibold text-amber-700 uppercase tracking-wide">Week 12 · hanya untuk development</p>
+    <h1 class="text-2xl font-bold text-slate-800">Lab Sanitasi &amp; HTML Escaping</h1>
+    <p class="text-sm text-slate-500 mt-1">Masukkan teks, lalu bandingkan hasil sanitasi dan dua jenis output EJS.</p>
+
+    <form method="get" action="/lab/keamanan" class="mt-5 flex flex-col sm:flex-row gap-2">
+      <label for="input" class="sr-only">Input pengujian</label>
+      <input id="input" name="input" value="<%= input %>" maxlength="300" autocomplete="off"
+             placeholder="<b>apa gitu</b>"
+             class="flex-1 px-3 py-2 border border-slate-300 rounded-lg font-mono text-sm focus:ring-2 focus:ring-blue-200 focus:outline-none">
+      <button class="px-5 py-2 bg-blue-600 text-white rounded-lg font-semibold text-sm hover:bg-blue-700">Uji</button>
+    </form>
+    <div class="mt-2 flex flex-wrap gap-1.5 text-xs">
+      <span class="text-slate-400">Contoh payload:</span>
+      <% contoh.forEach((c) => { %>
+        <a href="/lab/keamanan?input=<%= encodeURIComponent(c) %>" class="font-mono px-2 py-0.5 rounded bg-white border border-slate-300 hover:bg-slate-100"><%= c %></a>
+      <% }) %>
+    </div>
+
+    <% if (input) { %>
+    <div class="mt-6 grid grid-cols-1 gap-4">
+      <section class="bg-white p-4 rounded-xl border border-slate-200">
+        <h2 class="text-sm font-bold text-slate-800">1. Sanitasi input (utils/sanitize.js)</h2>
+        <dl class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+          <div>
+            <dt class="text-xs text-slate-400">Sebelum sanitasi</dt>
+            <dd class="font-mono bg-slate-50 rounded p-2 break-all"><%= JSON.stringify(input) %></dd>
+          </div>
+          <div>
+            <dt class="text-xs text-slate-400">Sesudah sanitasi</dt>
+            <dd class="font-mono bg-emerald-50 rounded p-2 break-all"><%= JSON.stringify(hasilSanitasi) %></dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="bg-white p-4 rounded-xl border border-emerald-300">
+        <h2 class="text-sm font-bold text-emerald-700">2. Auto-escape — <code>&lt;%= input %&gt;</code> (AMAN)</h2>
+        <div id="outputEscape" class="mt-2 p-3 rounded bg-emerald-50 break-all"><%= input %></div>
+        <p class="mt-2 text-xs text-slate-500">Karakter &lt; &gt; &amp; " ' diubah menjadi entity HTML, sehingga tampil sebagai teks biasa.</p>
+      </section>
+
+      <section class="bg-white p-4 rounded-xl border border-red-300">
+        <h2 class="text-sm font-bold text-red-700">3. Raw HTML — <code>&lt;%- input %&gt;</code> (RENTAN, demonstrasi)</h2>
+        <div id="outputRaw" class="mt-2 p-3 rounded bg-red-50 break-all"><%- input %></div>
+        <p class="mt-2 text-xs text-slate-500">
+          Browser memproses input sebagai elemen HTML. Event handler seperti <code>onerror</code> tetap
+          <b>diblokir oleh Content Security Policy</b> (lihat pesan merah di Console DevTools), tetapi tanpa CSP script akan berjalan.
+        </p>
+      </section>
+    </div>
+    <% } %>
+  </main>
+</body>
+</html>

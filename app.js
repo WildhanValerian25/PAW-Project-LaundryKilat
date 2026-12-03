@@ -4,6 +4,7 @@ const express = require('express');
 const path = require('path');
 const config = require('./config');
 const logger = require('./middlewares/logger');
+const securityHeaders = require('./middlewares/securityHeaders');
 const routes = require('./routes');
 
 const app = express();
@@ -12,8 +13,12 @@ const app = express();
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
+// Week 12: jangan beri tahu penyerang framework yang dipakai (header X-Powered-By: Express)
+app.disable('x-powered-by');
+
 // Middleware (logger dipasang paling awal agar semua request tercatat)
 app.use(logger);
+app.use(securityHeaders); // Week 12: CSP + header keamanan
 app.use(express.json({ limit: '10kb' })); // batasi ukuran body request
 
 // Routes

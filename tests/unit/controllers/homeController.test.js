@@ -25,11 +25,13 @@ describe('controllers/homeController', () => {
     expect(res.render.mock.calls[0][1].produk).toEqual([]);
   });
 
-  it('membalas 500 dengan pesan error jika database gagal', async () => {
+  it('membalas 500 tanpa membocorkan pesan error database (Week 12)', async () => {
     vi.spyOn(ProdukModel, 'getAllProducts').mockRejectedValue(new Error('relation "produk" does not exist'));
     const res = buatRes();
     await homeController.index({}, res);
     expect(res.status).toHaveBeenCalledWith(500);
-    expect(res.send.mock.calls[0][0]).toContain('relation "produk" does not exist');
+    expect(res.send.mock.calls[0][0]).not.toContain('relation');
+    expect(res.send.mock.calls[0][0]).toContain('Terjadi Kesalahan');
+    expect(console.error).toHaveBeenCalled();
   });
 });

@@ -132,7 +132,7 @@ describe('Integration: halaman & endpoint umum', () => {
     const res = await request(app).get('/');
 
     expect(res.status).toBe(500);
-    expect(res.text).toContain('database mati');
+    expect(res.text).not.toContain('database mati'); // Week 12: detail tidak bocor
   });
 
   it('GET /api/status -> 200', async () => {
