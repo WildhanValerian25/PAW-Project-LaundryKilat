@@ -9,6 +9,7 @@ Aplikasi web **Laundry Kilat** untuk Praktikum Pemrograman Aplikasi Web (PAW). P
 | Week 9 | AI Assistant dengan Google Gemini | ✅ Selesai |
 | Week 11 | Unit testing, integration testing, dan code coverage | ✅ Selesai |
 | Lanjutan PRD | Pesanan: cek status (F-02), dasbor (F-03), notifikasi (F-05), laporan pendapatan (F-07) | ✅ Selesai |
+| Week 12 | Pengujian keamanan: validasi, sanitasi, HTML escaping, SQL injection, XSS | ✅ Selesai |
 
 ## Daftar Isi
 
@@ -21,6 +22,7 @@ Aplikasi web **Laundry Kilat** untuk Praktikum Pemrograman Aplikasi Web (PAW). P
 - [Week 9: AI Assistant dengan Google Gemini](#week-9-ai-assistant-dengan-google-gemini)
 - [Week 11: Unit Testing, Integration Testing, dan Code Coverage](#week-11-unit-testing-integration-testing-dan-code-coverage)
 - [Fitur Pesanan: Cek Status, Dasbor, Notifikasi, Laporan](#fitur-pesanan-cek-status-dasbor-notifikasi-laporan)
+- [Week 12: Pengujian Keamanan Aplikasi](#week-12-pengujian-keamanan-aplikasi)
 
 ---
 
@@ -91,6 +93,7 @@ Test tidak membutuhkan PostgreSQL maupun API key Gemini asli, karena database da
 | GET | `/` | Halaman frontend (EJS) | Week 7 |
 | GET | `/api/status` | Status API | Week 7 |
 | GET | `/api/produk` | Daftar semua layanan | Week 7, 8 |
+| GET | `/api/produk?q=kata` | Cari layanan (query berparameter) | Week 12 |
 | POST | `/api/produk` | Tambah layanan | Week 8 |
 | PUT | `/api/produk/:id` | Ubah layanan | Week 8 |
 | DELETE | `/api/produk/:id` | Hapus layanan | Week 8 |
@@ -103,6 +106,8 @@ Test tidak membutuhkan PostgreSQL maupun API key Gemini asli, karena database da
 | PATCH | `/api/pesanan/:id/status` | Ubah status (+ notifikasi saat "Siap Diambil") 🔒 | F-03, F-05 |
 | POST | `/api/pesanan/:id/notifikasi` | Kirim ulang notifikasi WhatsApp 🔒 | F-05 |
 | GET | `/api/laporan/pendapatan?tanggal=YYYY-MM-DD` | Laporan pendapatan harian + grafik 7 hari 🔒 | F-07 |
+
+| GET | `/lab/keamanan?input=` | Lab sanitasi & HTML escaping (development saja) | Week 12 |
 
 🔒 = butuh login pemilik jika `ADMIN_PASSWORD` diisi.
 
@@ -484,3 +489,21 @@ Melanjutkan fitur berstatus "Belum" di PRD v1.1. F-08 Antar-Jemput tidak dikerja
    - **In-app**: halaman Cek Status memeriksa status setiap 20 detik dan menampilkan pemberitahuan (dan notifikasi browser jika diizinkan) dalam waktu kurang dari 1 menit.
    - Setiap notifikasi dicatat di tabel `notifikasi`.
 5. **Laporan pendapatan** menampilkan total nominal dan jumlah pesanan berstatus "Selesai" pada tanggal yang dipilih (zona waktu `Asia/Jakarta`), grafik pendapatan 7 hari, dan rincian pesanannya.
+
+---
+
+## Week 12: Pengujian Keamanan Aplikasi
+
+Pengujian keamanan pada fitur yang sudah ada, lalu memperbaiki kerentanan yang ditemukan. Detail payload, hasil sebelum/sesudah perbaikan, analisis, dan screenshot ada di [`tugas/week12-tugas.md`](tugas/week12-tugas.md).
+
+| Pengujian | Hasil | Perlindungan |
+|---|---|---|
+| Validasi input server-side | Diperbaiki | `middlewares/validateProduk.js`, error database tidak bocor |
+| Sanitasi input | Diperbaiki | `utils/sanitize.js` (spasi, karakter kontrol, tag HTML) |
+| HTML escaping | Stored XSS diperbaiki | `escapeHtml()` di halaman utama, `<%= %>` di view, lab `/lab/keamanan` |
+| SQL injection | Aman | Parameterized query (`$1`), pencarian `/api/produk?q=` |
+| XSS | Aman | `textContent` di chat AI, Content Security Policy dengan nonce |
+
+```bash
+npx vitest run tests/integration/security.test.js   # 5 skenario keamanan
+```
