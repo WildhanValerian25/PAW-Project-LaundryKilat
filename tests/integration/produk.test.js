@@ -47,7 +47,7 @@ describe('Integration: CRUD /api/produk', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.harga).toBe(40000);
-    expect(query.mock.calls[0][1][6]).toBe('1');
+    expect(query.mock.calls[0][1][6]).toBe(1);
   });
 
   it('DELETE /api/produk/:id -> 200 dan pesan berhasil', async () => {
@@ -57,7 +57,7 @@ describe('Integration: CRUD /api/produk', () => {
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ message: 'Berhasil dihapus' });
-    expect(query).toHaveBeenCalledWith('DELETE FROM produk WHERE id = $1 RETURNING *', ['1']);
+    expect(query).toHaveBeenCalledWith('DELETE FROM produk WHERE id = $1 RETURNING *', [1]);
   });
 
   it('GET /api/produk -> 500 jika database gagal', async () => {
@@ -66,7 +66,27 @@ describe('Integration: CRUD /api/produk', () => {
     const res = await request(app).get('/api/produk');
 
     expect(res.status).toBe(500);
-    expect(res.body.error).toBe('connect ECONNREFUSED');
+    expect(res.body.error.code).toBe('INTERNAL_ERROR');
+    expect(JSON.stringify(res.body)).not.toContain('ECONNREFUSED'); // Week 12: detail tidak bocor
+  });
+
+  it.each([
+    ['harga sangat besar', { harga: 1e30 }, 'harga'],
+    ['nama tidak diisi', { nama: undefined }, 'nama'],
+    ['harga bukan angka', { harga: 'abc' }, 'harga'],
+  ])('POST /api/produk %s -> 400 dan tidak sampai ke database (Week 12)', async (_, ubah, field) => {
+    const res = await request(app).post('/api/produk').send({ ...produkBaru, ...ubah });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatchObject({ code: 'VALIDATION_ERROR', field });
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('PUT/DELETE dengan id tidak ada -> 404, id tidak valid -> 400', async () => {
+    query.mockResolvedValue({ rows: [] });
+    expect((await request(app).put('/api/produk/99').send(produkBaru)).status).toBe(404);
+    expect((await request(app).delete('/api/produk/99')).status).toBe(404);
+    expect((await request(app).delete('/api/produk/abc')).status).toBe(400);
   });
 
   it('POST /api/produk dengan JSON rusak -> 400 INVALID_JSON (tidak sampai ke database)', async () => {

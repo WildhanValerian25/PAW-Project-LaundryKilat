@@ -150,8 +150,9 @@ crudForm.addEventListener('submit', async (e) => {
         });
 
         if (!response.ok) {
-            const errData = await response.json();
-            alert(`Gagal menyimpan data: ${errData.error || response.statusText}`);
+            const errData = await response.json().catch(() => ({}));
+            const pesan = (errData.error && errData.error.message) || response.statusText;
+            alert(`Gagal menyimpan data: ${pesan}`);
             return;
         }
 
