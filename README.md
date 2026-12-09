@@ -118,8 +118,9 @@ project/
 │   ├── homeController.js         render halaman utama
 │   ├── apiController.js          CRUD layanan                               (Week 8)
 │   ├── chat.controller.js        request dan response chat AI               (Week 9)
-│   ├── pesanan.controller.js     API pesanan & laporan                      (Week 12)
-│   └── pageController.js         halaman Cek Status & Dasbor                (Week 12)
+│   ├── pesanan.controller.js     API pesanan & laporan                      (F-02/03/05/07)
+│   ├── pageController.js         halaman Cek Status & Dasbor                (F-02/03)
+│   └── labController.js          halaman lab sanitasi & escaping            (Week 12)
 ├── database/
 │   ├── migrations/               SQL tabel produk, pesanan, notifikasi      (Week 12)
 │   └── migrate.js                npm run db:migrate                         (Week 12)
@@ -127,8 +128,10 @@ project/
 │   ├── logger.js                 logger request HTTP                        (Week 7)
 │   ├── validateChatInput.js      validasi input dan prompt injection        (Week 9)
 │   ├── chatRateLimiter.js        pembatas jumlah request chat               (Week 9)
-│   ├── validatePesanan.js        validasi data pesanan, status, tanggal     (Week 12)
-│   └── adminAuth.js              login dasbor pemilik (Basic Auth)          (Week 12)
+│   ├── validatePesanan.js        validasi data pesanan, status, tanggal     (F-02/03/07)
+│   ├── adminAuth.js              login dasbor pemilik (Basic Auth)          (F-03)
+│   ├── validateProduk.js         validasi server-side CRUD & pencarian      (Week 12)
+│   └── securityHeaders.js        Content Security Policy + header keamanan  (Week 12)
 ├── models/
 │   ├── produkModel.js            query tabel produk                         (Week 8)
 │   ├── pesananModel.js           query tabel pesanan & laporan              (Week 12)
@@ -147,10 +150,11 @@ project/
 ├── utils/
 │   ├── format.js                 format rupiah dan waktu
 │   ├── promptGuard.js            pembersih teks dan pola prompt injection   (Week 9)
-│   └── pesanan.js                kode pesanan, biaya, estimasi, nomor WA    (Week 12)
-├── views/                        template EJS (layanan + chat, cek-status, dasbor)
-├── tests/                        unit test, integration test, fixtures, setup (Week 11)
-├── tugas/                        dokumentasi tugas, termasuk week11-tugas.md  (Week 11)
+│   ├── pesanan.js                kode pesanan, biaya, estimasi, nomor WA    (F-02/03)
+│   └── sanitize.js               sanitasi teks: spasi, karakter kontrol, tag HTML (Week 12)
+├── views/                        template EJS (layanan + chat, cek-status, dasbor, lab-keamanan)
+├── tests/                        unit test, integration test, fixtures, setup (Week 11, 12)
+├── tugas/                        dokumentasi tugas week11 & week12 + screenshot (tugas/img)
 ├── vitest.config.js              konfigurasi Vitest dan coverage             (Week 11)
 ├── .env.example                  contoh isi .env tanpa nilai rahasia
 ├── app.js                        entry point aplikasi
@@ -489,38 +493,32 @@ Melanjutkan fitur berstatus "Belum" di PRD v1.1, sehingga semua fitur Must, Shou
 
 Week 12 menambahkan dua tabel baru di samping tabel `produk`:
 
-| Tabel | Isi |
-|---|---|
-| `produk` | Data layanan laundry (Week 8) |
-| `pesanan` | Pesanan pelanggan: kode, layanan, jumlah, biaya, status, dan waktu |
-| `notifikasi` | Riwayat notifikasi yang dikirim ke pelanggan |
+Melakukan pengujian keamanan pada fitur yang sudah ada (CRUD layanan, pencarian, chat AI), lalu memperbaiki kerentanan yang ditemukan. Payload, langkah pengujian, hasil sebelum/sesudah perbaikan, dan analisis lengkap ada di [`tugas/week12-tugas.md`](tugas/week12-tugas.md).
 
-Semua tabel dibuat dengan `npm run db:migrate` dari file SQL di [`database/migrations/`](database/migrations/).
+### Yang dikerjakan
 
-### Keamanan
+- **Validasi input server-side** untuk `POST/PUT/DELETE /api/produk` (`middlewares/validateProduk.js`). Data tidak valid ditolak `400` sebelum menyentuh database, dan pesan error database tidak lagi dikirim ke pengguna.
+- **Sanitasi input** (`utils/sanitize.js`): spasi berlebih, karakter kontrol, dan tag HTML dibuang dari field teks layanan dan pesanan.
+- **HTML escaping**: memperbaiki *stored XSS* di daftar layanan halaman utama dengan `escapeHtml()`, dan mengganti `onclick` inline dengan event listener. Halaman `/lab/keamanan` (development saja) membandingkan output `<%= %>` dan `<%- %>`.
+- **SQL injection**: fitur pencarian layanan `GET /api/produk?q=` memakai parameterized query (`$1`).
+- **XSS**: chat AI menampilkan pesan dengan `textContent`, ditambah **Content Security Policy** dengan nonce per request serta header keamanan (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`).
 
-- Halaman `/dasbor` dan seluruh API pesanan yang mengubah data dikunci dengan login pemilik (`ADMIN_USER` dan `ADMIN_PASSWORD` di `.env`).
-- Halaman `/cek-status` bersifat publik, tetapi hanya menampilkan data yang aman: tanpa nomor WhatsApp dan tanpa nama lengkap pelanggan.
-- Kode pesanan dibuat acak, sehingga pesanan pelanggan lain tidak bisa ditebak.
-- Data pesanan, status, dan tanggal laporan divalidasi oleh `middlewares/validatePesanan.js` sebelum diproses.
+### Hasil pengujian
 
-### Pengujian
+| No | Pengujian | Payload / skenario | Sebelum perbaikan | Sesudah perbaikan |
+|---|---|---|---|---|
+| 1 | Validasi server-side | harga `999999999999`, field kosong, tipe salah, body kosong | ❌ Error `500`, detail database bocor | ✅ Ditolak `400` dengan pesan jelas |
+| 2 | Sanitasi input | `"   Rizki Ramadan   "`, `<b>tes</b>` | ❌ Disimpan apa adanya | ✅ `"Rizki Ramadan"`, `"tes"` |
+| 3 | HTML escaping | `<b>apa gitu</b>`, `<img src=x onerror=alert(1)>` | ❌ Stored XSS di daftar layanan | ✅ Di-escape, `onerror` diblokir CSP |
+| 4 | SQL injection | `' OR '1'='1` di pencarian | ✅ Query sudah berparameter | ✅ 0 hasil, tidak mengembalikan semua data |
+| 5 | XSS | `<script>alert('XSS dari ' + document.cookie)</script>` di chat AI | ✅ Chat aman (`textContent`) | ✅ Tampil sebagai teks + CSP |
 
-Fitur Week 12 ikut diuji dengan Vitest, melanjutkan Week 11: unit test untuk `utils/pesanan`, `validatePesanan`, `adminAuth`, `pesanan.service`, dan `notifikasi.service`, serta integration test untuk alur catat pesanan → cek status → ubah status → notifikasi → laporan pendapatan. Hasil lengkapnya ada di bagian [Week 11](#week-11-unit-testing-integration-testing-dan-code-coverage).
+Pengujian otomatis:
 
-### Checklist Week 12
-
-- [x] Tabel `pesanan` dan `notifikasi` dibuat melalui migrasi database
-- [x] Pemilik dapat mencatat pesanan baru dari dasbor (F-03)
-- [x] Biaya dan estimasi dihitung otomatis dari data layanan, dengan minimal 2 kg untuk layanan kiloan
-- [x] Pelanggan dapat mengecek status cucian dengan kode pesanan (F-02)
-- [x] Pemilik dapat mengubah status pesanan: Antre → Dicuci → Dijemur → Siap Diambil → Selesai (F-03)
-- [x] Pesanan yang tidak diperbarui lebih dari 3 jam diberi tanda peringatan
-- [x] Notifikasi dikirim saat status menjadi "Siap Diambil" (F-05)
-- [x] Laporan pendapatan harian dan grafik 7 hari tampil di dasbor (F-07)
-- [x] Dasbor dilindungi login pemilik
-- [x] Fitur baru ikut diuji dengan unit test dan integration test
-- [x] Perubahan telah di-commit dan di-push ke GitHub
+```bash
+npx vitest run tests/integration/security.test.js   # 5 skenario keamanan
+npm run coverage                                    # 379 test lulus
+```
 
 ### Bukti pengerjaan Week 12
 
@@ -528,12 +526,36 @@ Fitur Week 12 ikut diuji dengan Vitest, melanjutkan Week 11: unit test untuk `ut
 <summary><b>Lihat screenshot</b></summary>
 <br>
 
-<img width="100%" alt="Screenshot 2026-12-09 123057" src="https://github.com/user-attachments/assets/cf8e178c-cbfb-45f3-9ea1-167f8b94ed73" />
+**1. Validasi input server-side** — request langsung ke API dengan harga sangat besar ditolak `400 (Bad Request)`
 
-<img width="100%" alt="Screenshot 2026-12-09 122338" src="https://github.com/user-attachments/assets/674dc0aa-1f3e-4a90-940f-ea327dc06308" />
+<img width="100%" alt="Week 12 - validasi server-side" src="tugas/img/week12-validasi.png" />
 
-<img width="100%" alt="Screenshot 2026-12-09 122250" src="https://github.com/user-attachments/assets/363124c7-35f1-43d6-a4b9-1a5f6b6b1f79" />
+**2. Sanitasi input** — spasi di awal dan akhir `"Rizki Ramadan"` dibuang
 
-<img width="100%" alt="Screenshot 2026-12-09 123403" src="https://github.com/user-attachments/assets/3f05c3e5-9cbc-4133-81ed-5c6239967e64" />
+<img width="100%" alt="Week 12 - sanitasi input" src="https://github.com/user-attachments/assets/cf8e178c-cbfb-45f3-9ea1-167f8b94ed73" />
+
+**3. HTML escaping** — `<%= %>` menampilkan payload sebagai teks, `<%- %>` membuat elemen gambar, dan `onerror` diblokir Content Security Policy
+
+<img width="100%" alt="Week 12 - HTML escaping" src="https://github.com/user-attachments/assets/3f05c3e5-9cbc-4133-81ed-5c6239967e64" />
+
+**4. SQL injection** — pencarian `' OR '1'='1` menghasilkan 0 hasil
+
+<img width="100%" alt="Week 12 - SQL injection" src="https://github.com/user-attachments/assets/363124c7-35f1-43d6-a4b9-1a5f6b6b1f79" />
+
+**5. XSS** — payload `<script>` di chat AI tampil sebagai teks dan tidak dijalankan
+
+<img width="100%" alt="Week 12 - XSS" src="https://github.com/user-attachments/assets/674dc0aa-1f3e-4a90-940f-ea327dc06308" />
 
 </details>
+
+### Checklist Week 12
+
+- [x] Project dari minggu sebelumnya berhasil dijalankan
+- [x] Validasi input server-side diuji (angka besar, field kosong, tipe salah, input kosong)
+- [x] Sanitasi input diuji dan dibandingkan sebelum/sesudah
+- [x] Output `<%= %>` dan `<%- %>` dibandingkan
+- [x] SQL injection diuji pada fitur pencarian
+- [x] XSS diuji pada chat AI dan field input lainnya
+- [x] Kerentanan yang ditemukan diperbaiki dan diuji ulang
+- [x] Hasil dan analisis didokumentasikan di `tugas/week12-tugas.md`
+- [x] Perubahan telah di-commit dan di-push ke GitHub
