@@ -8,8 +8,7 @@ Aplikasi web **Laundry Kilat** untuk Praktikum Pemrograman Aplikasi Web (PAW). P
 | Week 8 | Integrasi database PostgreSQL dan CRUD layanan | ✅ Selesai |
 | Week 9 | AI Assistant dengan Google Gemini | ✅ Selesai |
 | Week 11 | Unit testing, integration testing, dan code coverage | ✅ Selesai |
-| Lanjutan PRD | Pesanan: cek status (F-02), dasbor (F-03), notifikasi (F-05), laporan pendapatan (F-07) | ✅ Selesai |
-| Week 12 | Pengujian keamanan: validasi, sanitasi, HTML escaping, SQL injection, XSS | ✅ Selesai |
+| Week 12 | Fitur pesanan: cek status (F-02), dasbor (F-03), notifikasi (F-05), laporan pendapatan (F-07) | ✅ Selesai |
 
 ## Daftar Isi
 
@@ -21,8 +20,7 @@ Aplikasi web **Laundry Kilat** untuk Praktikum Pemrograman Aplikasi Web (PAW). P
 - [Week 8: Database PostgreSQL dan CRUD](#week-8-database-postgresql-dan-crud)
 - [Week 9: AI Assistant dengan Google Gemini](#week-9-ai-assistant-dengan-google-gemini)
 - [Week 11: Unit Testing, Integration Testing, dan Code Coverage](#week-11-unit-testing-integration-testing-dan-code-coverage)
-- [Fitur Pesanan: Cek Status, Dasbor, Notifikasi, Laporan](#fitur-pesanan-cek-status-dasbor-notifikasi-laporan)
-- [Week 12: Pengujian Keamanan Aplikasi](#week-12-pengujian-keamanan-aplikasi)
+- [Week 12: Fitur Pesanan (Cek Status, Dasbor, Notifikasi, Laporan)](#week-12-fitur-pesanan-cek-status-dasbor-notifikasi-laporan)
 
 ---
 
@@ -93,21 +91,18 @@ Test tidak membutuhkan PostgreSQL maupun API key Gemini asli, karena database da
 | GET | `/` | Halaman frontend (EJS) | Week 7 |
 | GET | `/api/status` | Status API | Week 7 |
 | GET | `/api/produk` | Daftar semua layanan | Week 7, 8 |
-| GET | `/api/produk?q=kata` | Cari layanan (query berparameter) | Week 12 |
 | POST | `/api/produk` | Tambah layanan | Week 8 |
 | PUT | `/api/produk/:id` | Ubah layanan | Week 8 |
 | DELETE | `/api/produk/:id` | Hapus layanan | Week 8 |
 | POST | `/api/chat` | Kirim pertanyaan ke AI Assistant | Week 9 |
-| GET | `/cek-status` | Halaman Cek Status untuk pelanggan | F-02 |
-| GET | `/api/pesanan/status/:kode` | Status pesanan (publik, tanpa nomor WA) | F-02 |
-| GET | `/dasbor` | Dasbor pemilik 🔒 | F-03, F-07 |
-| GET | `/api/pesanan?status=` | Daftar pesanan 🔒 | F-03 |
-| POST | `/api/pesanan` | Catat pesanan baru 🔒 | F-03 |
-| PATCH | `/api/pesanan/:id/status` | Ubah status (+ notifikasi saat "Siap Diambil") 🔒 | F-03, F-05 |
-| POST | `/api/pesanan/:id/notifikasi` | Kirim ulang notifikasi WhatsApp 🔒 | F-05 |
-| GET | `/api/laporan/pendapatan?tanggal=YYYY-MM-DD` | Laporan pendapatan harian + grafik 7 hari 🔒 | F-07 |
-
-| GET | `/lab/keamanan?input=` | Lab sanitasi & HTML escaping (development saja) | Week 12 |
+| GET | `/cek-status` | Halaman Cek Status untuk pelanggan | Week 12 (F-02) |
+| GET | `/api/pesanan/status/:kode` | Status pesanan (publik, tanpa nomor WA) | Week 12 (F-02) |
+| GET | `/dasbor` | Dasbor pemilik 🔒 | Week 12 (F-03, F-07) |
+| GET | `/api/pesanan?status=` | Daftar pesanan 🔒 | Week 12 (F-03) |
+| POST | `/api/pesanan` | Catat pesanan baru 🔒 | Week 12 (F-03) |
+| PATCH | `/api/pesanan/:id/status` | Ubah status (+ notifikasi saat "Siap Diambil") 🔒 | Week 12 (F-03, F-05) |
+| POST | `/api/pesanan/:id/notifikasi` | Kirim ulang notifikasi WhatsApp 🔒 | Week 12 (F-05) |
+| GET | `/api/laporan/pendapatan?tanggal=YYYY-MM-DD` | Laporan pendapatan harian + grafik 7 hari 🔒 | Week 12 (F-07) |
 
 🔒 = butuh login pemilik jika `ADMIN_PASSWORD` diisi.
 
@@ -123,36 +118,36 @@ project/
 │   ├── homeController.js         render halaman utama
 │   ├── apiController.js          CRUD layanan                               (Week 8)
 │   ├── chat.controller.js        request dan response chat AI               (Week 9)
-│   ├── pesanan.controller.js     API pesanan & laporan                      (F-02/03/05/07)
-│   └── pageController.js         halaman Cek Status & Dasbor                (F-02/03)
+│   ├── pesanan.controller.js     API pesanan & laporan                      (Week 12)
+│   └── pageController.js         halaman Cek Status & Dasbor                (Week 12)
 ├── database/
-│   ├── migrations/               SQL tabel produk, pesanan, notifikasi
-│   └── migrate.js                npm run db:migrate
+│   ├── migrations/               SQL tabel produk, pesanan, notifikasi      (Week 12)
+│   └── migrate.js                npm run db:migrate                         (Week 12)
 ├── middlewares/
 │   ├── logger.js                 logger request HTTP                        (Week 7)
 │   ├── validateChatInput.js      validasi input dan prompt injection        (Week 9)
 │   ├── chatRateLimiter.js        pembatas jumlah request chat               (Week 9)
-│   ├── validatePesanan.js        validasi data pesanan, status, tanggal     (F-02/03/07)
-│   └── adminAuth.js              login dasbor pemilik (Basic Auth)          (F-03)
+│   ├── validatePesanan.js        validasi data pesanan, status, tanggal     (Week 12)
+│   └── adminAuth.js              login dasbor pemilik (Basic Auth)          (Week 12)
 ├── models/
 │   ├── produkModel.js            query tabel produk                         (Week 8)
-│   ├── pesananModel.js           query tabel pesanan & laporan              (F-02/03/07)
-│   └── notifikasiModel.js        riwayat notifikasi                         (F-05)
+│   ├── pesananModel.js           query tabel pesanan & laporan              (Week 12)
+│   └── notifikasiModel.js        riwayat notifikasi                         (Week 12)
 ├── routes/
 │   ├── index.js                  penggabung semua route
 │   ├── web.js                    route halaman
 │   ├── api.js                    route API dan CRUD
 │   ├── chat.routes.js            route AI Assistant                         (Week 9)
-│   ├── pesanan.routes.js         route pesanan                              (F-02/03/05)
-│   └── laporan.routes.js         route laporan pendapatan                   (F-07)
+│   ├── pesanan.routes.js         route pesanan                              (Week 12)
+│   └── laporan.routes.js         route laporan pendapatan                   (Week 12)
 ├── services/
 │   ├── gemini.service.js         komunikasi Gemini dan pemrosesan context   (Week 9)
-│   ├── pesanan.service.js        logika pesanan, status, laporan            (F-02/03/07)
-│   └── notifikasi.service.js     notifikasi WhatsApp (Fonnte / wa.me)       (F-05)
+│   ├── pesanan.service.js        logika pesanan, status, laporan            (Week 12)
+│   └── notifikasi.service.js     notifikasi WhatsApp (Fonnte / wa.me)       (Week 12)
 ├── utils/
 │   ├── format.js                 format rupiah dan waktu
 │   ├── promptGuard.js            pembersih teks dan pola prompt injection   (Week 9)
-│   └── pesanan.js                kode pesanan, biaya, estimasi, nomor WA    (F-02/03)
+│   └── pesanan.js                kode pesanan, biaya, estimasi, nomor WA    (Week 12)
 ├── views/                        template EJS (layanan + chat, cek-status, dasbor)
 ├── tests/                        unit test, integration test, fixtures, setup (Week 11)
 ├── tugas/                        dokumentasi tugas, termasuk week11-tugas.md  (Week 11)
@@ -467,9 +462,9 @@ Screenshot hasil unit testing, integration testing, dan code coverage ada di [`t
 
 ---
 
-## Fitur Pesanan: Cek Status, Dasbor, Notifikasi, Laporan
+## Week 12: Fitur Pesanan (Cek Status, Dasbor, Notifikasi, Laporan)
 
-Melanjutkan fitur berstatus "Belum" di PRD v1.1. F-08 Antar-Jemput tidak dikerjakan (Won't).
+Melanjutkan fitur berstatus "Belum" di PRD v1.1, sehingga semua fitur Must, Should, dan Could di PRD kini sudah dibangun. F-08 Antar-Jemput tidak dikerjakan karena berprioritas Won't.
 
 | ID | Fitur | User story | Halaman |
 |---|---|---|---|
@@ -478,7 +473,7 @@ Melanjutkan fitur berstatus "Belum" di PRD v1.1. F-08 Antar-Jemput tidak dikerja
 | F-05 | Notifikasi Status Cucian | US-04 | otomatis saat status menjadi "Siap Diambil" |
 | F-07 | Laporan Pendapatan Harian | US-05 | `/dasbor` tab **Laporan Pendapatan** |
 
-### Alur
+### Alur fitur
 
 1. **Pemilik mencatat pesanan** di `/dasbor`: nama, nomor WhatsApp, layanan, dan jumlah. Harga dan estimasi diambil dari data layanan. Berat kiloan dibulatkan ke 0,5 kg dengan minimal 2 kg, sesuai info toko. Sistem membuat **kode pesanan** acak (contoh `LK-7K2QXM`) yang bisa langsung dikirim ke pelanggan lewat WhatsApp.
 2. **Pelanggan mengecek status** di `/cek-status` dengan kode tersebut. Status ditampilkan sebagai langkah *Antre → Dicuci → Dijemur → Siap Diambil → Selesai* beserta estimasi selesai. Nomor WhatsApp dan nama lengkap pelanggan tidak ditampilkan di halaman publik.
@@ -490,20 +485,55 @@ Melanjutkan fitur berstatus "Belum" di PRD v1.1. F-08 Antar-Jemput tidak dikerja
    - Setiap notifikasi dicatat di tabel `notifikasi`.
 5. **Laporan pendapatan** menampilkan total nominal dan jumlah pesanan berstatus "Selesai" pada tanggal yang dipilih (zona waktu `Asia/Jakarta`), grafik pendapatan 7 hari, dan rincian pesanannya.
 
----
+### Database
 
-## Week 12: Pengujian Keamanan Aplikasi
+Week 12 menambahkan dua tabel baru di samping tabel `produk`:
 
-Pengujian keamanan pada fitur yang sudah ada, lalu memperbaiki kerentanan yang ditemukan. Detail payload, hasil sebelum/sesudah perbaikan, analisis, dan screenshot ada di [`tugas/week12-tugas.md`](tugas/week12-tugas.md).
+| Tabel | Isi |
+|---|---|
+| `produk` | Data layanan laundry (Week 8) |
+| `pesanan` | Pesanan pelanggan: kode, layanan, jumlah, biaya, status, dan waktu |
+| `notifikasi` | Riwayat notifikasi yang dikirim ke pelanggan |
 
-| Pengujian | Hasil | Perlindungan |
-|---|---|---|
-| Validasi input server-side | Diperbaiki | `middlewares/validateProduk.js`, error database tidak bocor |
-| Sanitasi input | Diperbaiki | `utils/sanitize.js` (spasi, karakter kontrol, tag HTML) |
-| HTML escaping | Stored XSS diperbaiki | `escapeHtml()` di halaman utama, `<%= %>` di view, lab `/lab/keamanan` |
-| SQL injection | Aman | Parameterized query (`$1`), pencarian `/api/produk?q=` |
-| XSS | Aman | `textContent` di chat AI, Content Security Policy dengan nonce |
+Semua tabel dibuat dengan `npm run db:migrate` dari file SQL di [`database/migrations/`](database/migrations/).
 
-```bash
-npx vitest run tests/integration/security.test.js   # 5 skenario keamanan
-```
+### Keamanan
+
+- Halaman `/dasbor` dan seluruh API pesanan yang mengubah data dikunci dengan login pemilik (`ADMIN_USER` dan `ADMIN_PASSWORD` di `.env`).
+- Halaman `/cek-status` bersifat publik, tetapi hanya menampilkan data yang aman: tanpa nomor WhatsApp dan tanpa nama lengkap pelanggan.
+- Kode pesanan dibuat acak, sehingga pesanan pelanggan lain tidak bisa ditebak.
+- Data pesanan, status, dan tanggal laporan divalidasi oleh `middlewares/validatePesanan.js` sebelum diproses.
+
+### Pengujian
+
+Fitur Week 12 ikut diuji dengan Vitest, melanjutkan Week 11: unit test untuk `utils/pesanan`, `validatePesanan`, `adminAuth`, `pesanan.service`, dan `notifikasi.service`, serta integration test untuk alur catat pesanan → cek status → ubah status → notifikasi → laporan pendapatan. Hasil lengkapnya ada di bagian [Week 11](#week-11-unit-testing-integration-testing-dan-code-coverage).
+
+### Checklist Week 12
+
+- [x] Tabel `pesanan` dan `notifikasi` dibuat melalui migrasi database
+- [x] Pemilik dapat mencatat pesanan baru dari dasbor (F-03)
+- [x] Biaya dan estimasi dihitung otomatis dari data layanan, dengan minimal 2 kg untuk layanan kiloan
+- [x] Pelanggan dapat mengecek status cucian dengan kode pesanan (F-02)
+- [x] Pemilik dapat mengubah status pesanan: Antre → Dicuci → Dijemur → Siap Diambil → Selesai (F-03)
+- [x] Pesanan yang tidak diperbarui lebih dari 3 jam diberi tanda peringatan
+- [x] Notifikasi dikirim saat status menjadi "Siap Diambil" (F-05)
+- [x] Laporan pendapatan harian dan grafik 7 hari tampil di dasbor (F-07)
+- [x] Dasbor dilindungi login pemilik
+- [x] Fitur baru ikut diuji dengan unit test dan integration test
+- [x] Perubahan telah di-commit dan di-push ke GitHub
+
+### Bukti pengerjaan Week 12
+
+<details open>
+<summary><b>Lihat screenshot</b></summary>
+<br>
+
+<img width="100%" alt="Screenshot 2026-12-09 123057" src="https://github.com/user-attachments/assets/cf8e178c-cbfb-45f3-9ea1-167f8b94ed73" />
+
+<img width="100%" alt="Screenshot 2026-12-09 122338" src="https://github.com/user-attachments/assets/674dc0aa-1f3e-4a90-940f-ea327dc06308" />
+
+<img width="100%" alt="Screenshot 2026-12-09 122250" src="https://github.com/user-attachments/assets/363124c7-35f1-43d6-a4b9-1a5f6b6b1f79" />
+
+<img width="100%" alt="Screenshot 2026-12-09 123403" src="https://github.com/user-attachments/assets/3f05c3e5-9cbc-4133-81ed-5c6239967e64" />
+
+</details>
