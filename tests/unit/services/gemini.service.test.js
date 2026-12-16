@@ -23,7 +23,38 @@ describe('services/gemini.service - tanyaAsisten', () => {
 
   it('mengembalikan jawaban Gemini jika pertanyaan dalam konteks', async () => {
     const hasil = await tanyaAsisten('Berapa harga cuci per kg?');
-    expect(hasil).toEqual({ reply: JAWABAN_HARGA, inContext: true });
+    expect(hasil).toEqual({ reply: JAWABAN_HARGA, inContext: true, usage: null });
+  });
+
+  it('Week 13: mengembalikan pemakaian token jika Gemini menyertakan usageMetadata', async () => {
+    klien.models.generateContent.mockResolvedValue({
+      ...responsGemini(true, JAWABAN_HARGA),
+      usageMetadata: { promptTokenCount: 900, candidatesTokenCount: 40, totalTokenCount: 940 },
+    });
+    const hasil = await tanyaAsisten('Berapa harga cuci per kg?');
+    expect(hasil.usage).toEqual({ inputTokens: 900, outputTokens: 40, thinkingTokens: null, totalTokens: 940 });
+  });
+
+  describe('Week 13: simulasi error lewat AI_SIMULATE_ERROR', () => {
+    afterEach(() => vi.unstubAllEnvs());
+
+    it.each([
+      ['quota', 429],
+      ['invalid_key', 400],
+    ])('mode %s melempar GEMINI_API_ERROR status %i tanpa memanggil Gemini', async (mode, status) => {
+      vi.stubEnv('AI_SIMULATE_ERROR', mode);
+      await expect(tanyaAsisten('halo')).rejects.toMatchObject({ code: 'GEMINI_API_ERROR', cause: { status } });
+      expect(klien.models.generateContent).not.toHaveBeenCalled();
+    });
+
+    it('diabaikan di production dan untuk nilai yang tidak dikenal', async () => {
+      vi.stubEnv('AI_SIMULATE_ERROR', 'quota');
+      vi.stubEnv('NODE_ENV', 'production');
+      await expect(tanyaAsisten('halo')).resolves.toMatchObject({ inContext: true });
+      vi.stubEnv('NODE_ENV', 'test');
+      vi.stubEnv('AI_SIMULATE_ERROR', 'lainnya');
+      await expect(tanyaAsisten('halo')).resolves.toMatchObject({ inContext: true });
+    });
   });
 
   it('mengirim pesan dalam tag <pesan_pengguna> dan data layanan di system instruction', async () => {
@@ -58,7 +89,7 @@ describe('services/gemini.service - tanyaAsisten', () => {
   it('mengganti jawaban dengan penolakan baku jika di luar konteks', async () => {
     klien.models.generateContent.mockResolvedValue(responsGemini(false, 'Ini kode game...'));
     const hasil = await tanyaAsisten('Buatkan kode game');
-    expect(hasil).toEqual({ reply: PENOLAKAN_DI_LUAR_KONTEKS, inContext: false });
+    expect(hasil).toEqual({ reply: PENOLAKAN_DI_LUAR_KONTEKS, inContext: false, usage: null });
   });
 
   it('menolak jawaban yang membocorkan penanda system instruction', async () => {
@@ -92,6 +123,65 @@ describe('services/gemini.service - tanyaAsisten', () => {
   it('melempar GEMINI_API_ERROR untuk error lain dari Gemini', async () => {
     klien.models.generateContent.mockRejectedValue(Object.assign(new Error('quota'), { status: 429 }));
     await expect(tanyaAsisten('halo')).rejects.toMatchObject({ code: 'GEMINI_API_ERROR' });
+  });
+
+  describe('Week 13: validasi harga di jawaban AI', () => {
+    it.each([
+      'Harga Rp8.000 per kg.',
+      'Untuk 3 kg biayanya Rp24.000.',
+      'Cuci Sepatu Rp 25.000 per pasang.',
+      'Tidak ada nominal di jawaban ini.',
+    ])('menerima jawaban yang harganya sesuai data: %s', async (jawaban) => {
+      klien.models.generateContent.mockResolvedValue(responsGemini(true, jawaban));
+      const hasil = await tanyaAsisten('harga?');
+      expect(hasil.reply).toBe(jawaban);
+      expect(hasil.hargaDikoreksi).toBeUndefined();
+    });
+
+    it.each(['Cuci Sepatu Rp35.000 per item (tarif khusus).', 'Harganya Rp. 30000 saja.'])(
+      'mengganti jawaban berisi harga karangan dengan daftar harga resmi: %s',
+      async (jawaban) => {
+        klien.models.generateContent.mockResolvedValue(responsGemini(true, jawaban));
+        const hasil = await tanyaAsisten('harga sepatu?');
+        expect(hasil.hargaDikoreksi).toBe(true);
+        expect(hasil.reply).toContain('daftar harga resmi');
+        expect(hasil.reply).toMatch(/Cuci Sepatu: Rp\s?25\.000/);
+      }
+    );
+  });
+
+  describe('Week 13: retry untuk error sementara', () => {
+    let delayAsli;
+    beforeEach(() => {
+      delayAsli = geminiConfig.retryDelayMs;
+      geminiConfig.retryDelayMs = 0;
+    });
+    afterEach(() => {
+      geminiConfig.retryDelayMs = delayAsli;
+    });
+
+    it.each([
+      ['503 high demand', Object.assign(new Error('UNAVAILABLE'), { status: 503 })],
+      ['jaringan putus', new Error('fetch failed')],
+      ['timeout', Object.assign(new Error('timeout'), { name: 'TimeoutError' })],
+    ])('mencoba ulang sekali lalu berhasil (%s)', async (_, err) => {
+      klien.models.generateContent.mockRejectedValueOnce(err);
+      const hasil = await tanyaAsisten('Berapa harga cuci per kg?');
+      expect(hasil.reply).toBe(JAWABAN_HARGA);
+      expect(klien.models.generateContent).toHaveBeenCalledTimes(2);
+    });
+
+    it('menyerah setelah retry kedua tetap gagal', async () => {
+      klien.models.generateContent.mockRejectedValue(Object.assign(new Error('UNAVAILABLE'), { status: 503 }));
+      await expect(tanyaAsisten('halo')).rejects.toMatchObject({ code: 'GEMINI_API_ERROR' });
+      expect(klien.models.generateContent).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([429, 400])('tidak mencoba ulang error %i', async (status) => {
+      klien.models.generateContent.mockRejectedValue(Object.assign(new Error('x'), { status }));
+      await expect(tanyaAsisten('halo')).rejects.toMatchObject({ code: 'GEMINI_API_ERROR' });
+      expect(klien.models.generateContent).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('melempar GEMINI_EMPTY_RESPONSE jika teks respons kosong', async () => {
