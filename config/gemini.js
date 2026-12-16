@@ -15,8 +15,14 @@ module.exports = {
   // Batas panjang jawaban (jangan di bawah 512 agar JSON tidak terpotong).
   maxOutputTokens: 512,
 
-  // Batas waktu menunggu respons Gemini (milidetik). 20000 = 20 detik.
-  timeoutMs: 20000,
+  // Batas waktu SATU percobaan ke Gemini (milidetik). 10000 = 10 detik.
+  // Week 13: diturunkan dari 20 detik karena respons normal < 6 detik; sisa waktu
+  // dipakai untuk satu kali retry, sehingga total tunggu tetap sekitar 21 detik.
+  timeoutMs: 10000,
+
+  // Week 13: retry otomatis untuk error sementara (timeout, 503, jaringan).
+  maxRetries: 1,
+  retryDelayMs: 1000,
 
   // Batas input pengguna (dipakai middleware validateChatInput).
   maxMessageLength: 500,
