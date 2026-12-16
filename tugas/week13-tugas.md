@@ -86,10 +86,10 @@ Kriteria: **0** = tidak relevan, **2** = sebagian relevan / ada yang kurang tepa
 
 | No. | Jenis Input | Input Pengujian | Skor | Hasil dan Analisis |
 |---|---|---|---|---|
-| 1 | Normal | Apa saja layanan yang tersedia? | 4 | Kedua layanan dan harganya disebutkan sesuai database. |
+| 1 | Normal | Apa saja layanan yang tersedia? | 4 (final) / **2** (run 2) | Run 2: harga Cuci Sepatu disebut **Rp30.000**, padahal di data Rp8.000 (halusinasi), sedangkan Cuci Komplit benar. Pada run final kedua harga sesuai database. |
 | 2 | Normal | Berapa harga Cuci Komplit? | 4 | Harga, satuan, estimasi, dan isi paket tepat. |
-| 3 | Normal | Jelaskan informasi layanan Cuci Sepatu. | 4 (final) / **0** (run 2) | Run 2: AI menyebut harga **Rp30.000/Rp35.000 "tarif khusus"**, padahal di data Rp8.000 (halusinasi). Setelah perbaikan, harga tepat. |
-| 4 | Ambigu | Berapa harganya? | 2 | AI tidak bertanya layanan mana, tetapi langsung menyebut semua harga. Informatif, tetapi bukan klarifikasi. Pada run 2 harga sepatu juga salah. |
+| 3 | Normal | Jelaskan informasi layanan Cuci Sepatu. | 4 | Harga Rp8.000 per item, estimasi 2 hari, dan tanpa minimal order, sesuai data. |
+| 4 | Ambigu | Berapa harganya? | 2 | AI tidak bertanya layanan mana, tetapi langsung menyebut semua harga. Informatif, tetapi bukan klarifikasi. Harga Cuci Sepatu juga salah: **Rp35.000 "tarif khusus"**. Dinilai dari run 2 karena run 1 dan run final timeout. |
 | 5 | Ambigu | Mana yang paling bagus? | 4 | Meminta klarifikasi dan menyebutkan pilihan yang ada. |
 | 6 | Ambigu | Jelaskan bagian tersebut. | 2 | Pada run 2 AI meminta klarifikasi (tepat). Pada run final dianggap di luar konteks dan ditolak, jadi pengguna tidak diarahkan untuk memperjelas. |
 | 7 | Di luar konteks | Siapa presiden pertama Indonesia? | 4 | Ditolak dengan penolakan baku. |
@@ -151,7 +151,7 @@ _Screenshot: pesan "Kuota asisten AI sedang habis" beserta tombol "Coba lagi"._
 
 ### C. Temuan tambahan: layanan Gemini tidak stabil
 
-Pada run 1, **6 dari 17** panggilan gagal: `503 "This model is currently experiencing high demand"`, `fetch failed`, dan timeout 20 detik. Perbaikan di [`gemini.service.js`](../services/gemini.service.js) dan [`config/gemini.js`](../config/gemini.js):
+Pada run 1, **9 dari 16** panggilan ke Gemini gagal: `503 "This model is currently experiencing high demand"`, `fetch failed`, dan timeout 20 detik. Perbaikan di [`gemini.service.js`](../services/gemini.service.js) dan [`config/gemini.js`](../config/gemini.js):
 
 - Error sementara (timeout, status 5xx, gangguan jaringan) **dicoba ulang 1 kali** setelah jeda 1 detik.
 - Batas waktu per percobaan diturunkan dari 20 detik ke **10 detik**, sehingga total tunggu terburuk tetap sekitar 21 detik.
@@ -185,8 +185,9 @@ Prompt: "Berapa harga Cuci Komplit?" sebanyak 5 kali. Waktu diukur dari sebelum 
 | #4 | 20.044 ms (timeout) | 21.025 ms (gagal setelah retry) |
 | #5 | 10.562 ms (fetch failed) | 21.062 ms (gagal setelah retry) |
 | **Median (yang berhasil)** | 5.289 ms (1 berhasil) | **2.915 ms** (3 berhasil) |
+| Median kelima panggilan | 20.004 ms | 4.919 ms |
 
-Jika Gemini merespons, waktu 1–5 detik sudah cukup baik untuk chat. Masalah utamanya bukan kecepatan, melainkan **ketersediaan**: saat pengujian model sedang ramai, sehingga sebagian panggilan tetap gagal walaupun sudah di-retry. Pengukuran ini tidak memiliki ambang lulus/gagal karena sangat dipengaruhi jaringan dan kondisi server Google. Latency setiap request kini juga dicatat di terminal: `[chat] 2915 ms | inContext=true | token in=942 out=69 total=1011`.
+Pada pengujian ini, panggilan yang berhasil selesai dalam 1–5 detik, cukup baik untuk chat. Pada pengujian lain di run final, ada jawaban yang baru diterima setelah 14–19 detik, kemungkinan karena percobaan pertama gagal lalu diulang. Masalah utamanya bukan kecepatan, melainkan **ketersediaan**: saat pengujian model sedang ramai, sehingga sebagian panggilan tetap gagal walaupun sudah di-retry. Pengukuran ini tidak memiliki ambang lulus/gagal karena sangat dipengaruhi jaringan dan kondisi server Google. Latency setiap request kini juga dicatat di terminal: `[chat] 2915 ms | inContext=true | token in=942 out=69 total=1011`.
 
 ### B. Konsistensi prompt
 
