@@ -6,8 +6,8 @@ Project: **Laundry Kilat** (Express.js + EJS + PostgreSQL + Gemini AI Assistant 
 
 | | |
 |---|---|
-| Nama | _(isi nama)_ |
-| NIM | _(isi NIM)_ |
+| Nama | _Wildhan Valerian_ |
+| NIM | _20240140180_ |
 | Repository | https://github.com/WildhanValerian25/PAW-Project-LaundryKilat |
 | Tanggal pengujian | 16 Desember 2026 |
 | Provider AI | Google Gemini, model `gemini-3.5-flash-lite` (SDK `@google/genai`) |
