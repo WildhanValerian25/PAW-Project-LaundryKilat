@@ -28,8 +28,14 @@ const petakanError = (err) => {
 
 // POST /api/chat
 exports.chat = async (req, res) => {
+  const mulai = Date.now();
   try {
-    const { reply, inContext } = await geminiService.tanyaAsisten(req.chatMessage);
+    const { reply, inContext, usage } = await geminiService.tanyaAsisten(req.chatMessage);
+    // Week 13: catat latency dan token di terminal (tidak dikirim ke pengguna).
+    const token = usage
+      ? ` | token in=${usage.inputTokens} out=${usage.outputTokens} total=${usage.totalTokens}`
+      : '';
+    console.log(`[chat] ${Date.now() - mulai} ms | inContext=${inContext}${token}`);
     res.json({ success: true, data: { reply, inContext } });
   } catch (err) {
     console.error(`[chat] ${err.code || 'UNKNOWN'}: ${err.message}`);
