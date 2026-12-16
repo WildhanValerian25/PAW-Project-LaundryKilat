@@ -157,6 +157,9 @@ Pada run 1, **9 dari 16** panggilan ke Gemini gagal: `503 "This model is current
 - Batas waktu per percobaan diturunkan dari 20 detik ke **10 detik**, sehingga total tunggu terburuk tetap sekitar 21 detik.
 - Jika tetap gagal, pengguna mendapat `504` "Asisten AI terlalu lama merespons" atau `502` "Layanan Gemini sedang tidak tersedia".
 
+![Gemini timeout](img/week13-error-timeout.png)
+_Screenshot: Gemini tidak merespons tepat waktu saat pengujian. Pengguna mendapat pesan yang jelas dan tombol "Coba lagi"._
+
 ### Hal yang diperhatikan
 
 | Poin | Hasil |

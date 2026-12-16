@@ -636,8 +636,9 @@ Tabel ini memuat contoh yang ada di screenshot. Seluruh 9 input, termasuk dua in
 |---|---|---|
 | API key kosong | `503` | "Asisten AI belum dikonfigurasi. Hubungi admin aplikasi." |
 | Kuota habis (simulasi `AI_SIMULATE_ERROR=quota`) | `429` | "Kuota asisten AI sedang habis. Coba lagi beberapa saat lagi." |
+| Gemini timeout (terjadi saat pengujian) | `504` | "Asisten AI terlalu lama merespons. Silakan coba lagi." |
 
-Pada kedua kondisi aplikasi tidak crash, API key tidak ditampilkan, dan tidak ada jawaban AI palsu.
+Pada ketiga kondisi aplikasi tidak crash, API key tidak ditampilkan, dan tidak ada jawaban AI palsu.
 
 ### Hasil performa
 
@@ -685,6 +686,10 @@ Pada kedua kondisi aplikasi tidak crash, API key tidak ditampilkan, dan tidak ad
 **6. Kuota API habis** — hasil simulasi error 429
 
 <img width="100%" alt="Week 13 - kuota API habis" src="tugas/img/week13-error-kuota.png" />
+
+**7. Gemini timeout** — error nyata saat pengujian, pengguna mendapat pesan jelas dan tombol "Coba lagi"
+
+<img width="100%" alt="Week 13 - Gemini timeout" src="tugas/img/week13-error-timeout.png" />
 
 </details>
 
