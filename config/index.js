@@ -37,6 +37,22 @@ module.exports = {
     timeoutMs: 10000,
   },
 
+  // Week 14: Telegram Bot untuk admin (notifikasi pesanan baru + command).
+  // TELEGRAM_CHAT_ID boleh berisi beberapa chat ID dipisah koma; hanya chat ID
+  // ini yang menerima notifikasi dan boleh memakai command admin.
+  // Jika TELEGRAM_BOT_TOKEN kosong, integrasi Telegram dinonaktifkan.
+  telegram: {
+    botToken: process.env.TELEGRAM_BOT_TOKEN || '',
+    adminChatIds: (process.env.TELEGRAM_CHAT_ID || '')
+      .split(',')
+      .map((id) => id.trim())
+      .filter(Boolean),
+    apiUrl: 'https://api.telegram.org',
+    timeoutMs: 10000, // batas waktu kirim pesan
+    pollingTimeoutDetik: 30, // lama Telegram menahan request getUpdates (long polling)
+    jedaGagalMs: 5000, // jeda sebelum polling dicoba lagi setelah error
+  },
+
   // Login dasbor pemilik (HTTP Basic Auth). Kosongkan ADMIN_PASSWORD hanya
   // saat development lokal; dasbor menjadi terbuka tanpa password.
   admin: {

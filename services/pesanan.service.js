@@ -4,6 +4,8 @@ const config = require('../config');
 const PesananModel = require('../models/pesananModel');
 const ProdukModel = require('../models/produkModel');
 const notifikasiService = require('./notifikasi.service');
+const telegramService = require('./telegram.service');
+const { pesanPesananBaru } = require('../utils/telegramPesan');
 const {
   STATUS_PESANAN,
   buatKodePesanan,
@@ -45,6 +47,19 @@ const tampilanPublik = (p) => ({
   selesai_pada: p.selesai_pada,
 });
 
+// Week 14: kirim notifikasi Telegram ke admin tanpa menunggu (tidak di-await),
+// supaya respons ke pengguna tidak tertahan dan kegagalan Telegram tidak
+// membatalkan proses bisnis yang sudah berhasil.
+const beritahuAdmin = (buatTeks) => {
+  try {
+    telegramService.kirimKeAdmin(buatTeks()).catch((err) => {
+      console.error(`[telegram] ${err.message}`);
+    });
+  } catch (err) {
+    console.error(`[telegram] gagal menyusun notifikasi: ${err.message}`);
+  }
+};
+
 // F-03: catat pesanan baru. Harga dan estimasi diambil dari data layanan.
 const buatPesanan = async (input) => {
   const produk = await ProdukModel.getProductById(input.produk_id);
@@ -68,12 +83,17 @@ const buatPesanan = async (input) => {
 
   // Kode acak bisa (sangat jarang) bentrok dengan kode lama: coba lagi dengan kode baru.
   for (let percobaan = 0; percobaan < MAKS_PERCOBAAN_KODE; percobaan += 1) {
+    let pesanan;
     try {
-      return denganPenanda(await PesananModel.createPesanan({ ...data, kode: buatKodePesanan() }));
+      pesanan = denganPenanda(await PesananModel.createPesanan({ ...data, kode: buatKodePesanan() }));
     } catch (err) {
       const kodeBentrok = err.code === '23505' && String(err.constraint || '').includes('kode');
       if (!kodeBentrok) throw err;
+      continue;
     }
+    // Week 14: notifikasi Telegram ke admin, HANYA setelah pesanan tersimpan.
+    beritahuAdmin(() => pesanPesananBaru(pesanan));
+    return pesanan;
   }
   throw new PesananError('KODE_GAGAL', 'Gagal membuat kode pesanan unik. Coba lagi.', 500);
 };
@@ -115,6 +135,14 @@ const ubahStatus = async (id, status) => {
   return { pesanan: denganPenanda(baru), notifikasi };
 };
 
+// Week 14: ubah status berdasarkan kode (dipakai command Telegram /status).
+// Memakai ubahStatus yang sama dengan dasbor, termasuk notifikasi WhatsApp (DRY).
+const ubahStatusByKode = async (kode, status) => {
+  const pesanan = await PesananModel.getPesananByKode(kode);
+  if (!pesanan) throw new PesananError('PESANAN_NOT_FOUND', 'Pesanan tidak ditemukan.', 404);
+  return ubahStatus(pesanan.id, status);
+};
+
 // F-05: kirim ulang notifikasi (misalnya pelanggan belum datang mengambil).
 const kirimUlangNotifikasi = async (id) => {
   const pesanan = await ambilPesanan(id);
@@ -146,6 +174,7 @@ module.exports = {
   cekStatus,
   daftarPesanan,
   ubahStatus,
+  ubahStatusByKode,
   kirimUlangNotifikasi,
   laporanPendapatan,
 };

@@ -10,7 +10,7 @@ module.exports = defineConfig({
     coverage: {
       provider: 'v8',
       reporter: [['text', { skipFull: false }], 'html'],
-      include: ['app.js', 'config/**', 'controllers/**', 'middlewares/**', 'models/**', 'routes/**', 'services/**', 'utils/**'],
+      include: ['app.js', 'bot/**', 'config/**', 'controllers/**', 'middlewares/**', 'models/**', 'routes/**', 'services/**', 'utils/**'],
     },
   },
 });

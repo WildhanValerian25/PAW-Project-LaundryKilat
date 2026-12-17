@@ -55,6 +55,9 @@ app.use((err, req, res, next) => {
 if (require.main === module) {
   app.listen(config.port, () => {
     console.log(`${config.appName} berjalan di http://localhost:${config.port}`);
+    // Week 14: bot Telegram (long polling) berjalan di proses yang sama dengan web,
+    // dan baru dinyalakan setelah server berhasil listen (bukan saat port bentrok).
+    require('./bot/telegramBot').mulaiPolling();
   });
 }
 

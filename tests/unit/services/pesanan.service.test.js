@@ -8,6 +8,7 @@ const PesananModel = require('../../../models/pesananModel');
 const ProdukModel = require('../../../models/produkModel');
 const notifikasiService = require('../../../services/notifikasi.service');
 const pesananService = require('../../../services/pesanan.service');
+const telegramService = require('../../../services/telegram.service');
 
 const input = {
   nama_pelanggan: 'Ali Subianto',
@@ -75,6 +76,49 @@ describe('services/pesanan.service - buatPesanan (F-03)', () => {
     create.mockRejectedValue(new Error('koneksi putus'));
     await expect(pesananService.buatPesanan(input)).rejects.toThrow('koneksi putus');
     expect(create).toHaveBeenCalledOnce();
+  });
+
+  describe('Week 14: notifikasi Telegram ke admin', () => {
+    let kirim;
+    beforeEach(() => {
+      kirim = vi.spyOn(telegramService, 'kirimKeAdmin').mockResolvedValue({ status: 'terkirim' });
+    });
+
+    it('mengirim notifikasi PESANAN BARU setelah pesanan tersimpan', async () => {
+      const hasil = await pesananService.buatPesanan(input);
+      expect(kirim).toHaveBeenCalledOnce();
+      const teks = kirim.mock.calls[0][0];
+      expect(teks).toContain('PESANAN BARU');
+      expect(teks).toContain(`Nomor Pesanan: ${hasil.kode}`);
+      expect(teks).toContain('Nama Pelanggan: Ali Subianto');
+      expect(teks).toContain('Layanan: Cuci Kering Setrika');
+      expect(teks).toContain('Jumlah: 2 kg');
+      expect(teks).toMatch(/Total: Rp\s?16\.000/);
+    });
+
+    it('hanya sekali walaupun kode sempat bentrok', async () => {
+      create.mockRejectedValueOnce(errorBentrok());
+      await pesananService.buatPesanan(input);
+      expect(kirim).toHaveBeenCalledOnce();
+    });
+
+    it('tidak mengirim notifikasi jika pesanan gagal disimpan', async () => {
+      create.mockRejectedValue(new Error('koneksi putus'));
+      await expect(pesananService.buatPesanan(input)).rejects.toThrow();
+      expect(kirim).not.toHaveBeenCalled();
+    });
+
+    it('pesanan tetap berhasil walaupun pengiriman Telegram gagal', async () => {
+      kirim.mockRejectedValue(new Error('Telegram down'));
+      await expect(pesananService.buatPesanan(input)).resolves.toMatchObject({ status: 'Antre' });
+    });
+
+    it('pesanan tetap berhasil walaupun teks notifikasi gagal disusun', async () => {
+      kirim.mockImplementation(() => {
+        throw new Error('sinkron');
+      });
+      await expect(pesananService.buatPesanan(input)).resolves.toMatchObject({ status: 'Antre' });
+    });
   });
 });
 
