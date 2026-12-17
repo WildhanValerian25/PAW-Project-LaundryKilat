@@ -10,6 +10,7 @@ Aplikasi web **Laundry Kilat** untuk Praktikum Pemrograman Aplikasi Web (PAW). P
 | Week 11 | Unit testing, integration testing, dan code coverage | ✅ Selesai |
 | Week 12 | Fitur pesanan: cek status (F-02), dasbor (F-03), notifikasi (F-05), laporan pendapatan (F-07); pengujian keamanan aplikasi | ✅ Selesai |
 | Week 13 | Evaluasi integrasi AI: relevansi, guardrail, error handling, latency, token | ✅ Selesai |
+| Week 14 | Integrasi Telegram Bot: notifikasi pesanan baru, bot command admin, long polling | ✅ Selesai |
 
 ## Daftar Isi
 
@@ -24,6 +25,7 @@ Aplikasi web **Laundry Kilat** untuk Praktikum Pemrograman Aplikasi Web (PAW). P
 - [Week 12: Fitur Pesanan (Cek Status, Dasbor, Notifikasi, Laporan)](#week-12-fitur-pesanan-cek-status-dasbor-notifikasi-laporan)
 - [Week 12: Pengujian Keamanan Aplikasi](#week-12-pengujian-keamanan-aplikasi)
 - [Week 13: Evaluasi Integrasi AI Generatif](#week-13-evaluasi-integrasi-ai-generatif)
+- [Week 14: Integrasi Telegram Bot](#week-14-integrasi-telegram-bot)
 
 ---
 
@@ -36,6 +38,7 @@ Aplikasi web **Laundry Kilat** untuk Praktikum Pemrograman Aplikasi Web (PAW). P
 | Styling | Tailwind CSS via CDN |
 | Database | PostgreSQL (`pg`) |
 | AI | Google Gemini API (`@google/genai`) |
+| Notifikasi | Telegram Bot API (long polling, `fetch` bawaan Node), WhatsApp via Fonnte / wa.me |
 | Testing | Vitest, Supertest, `@vitest/coverage-v8` |
 | Arsitektur | MVC + service layer |
 
@@ -61,8 +64,11 @@ Aplikasi web **Laundry Kilat** untuk Praktikum Pemrograman Aplikasi Web (PAW). P
    ADMIN_USER=admin
    ADMIN_PASSWORD=password_dasbor_kamu
    FONNTE_TOKEN=
+
+   TELEGRAM_BOT_TOKEN=token_dari_botfather
+   TELEGRAM_CHAT_ID=chat_id_admin
    ```
-   API key Gemini bisa dibuat di https://aistudio.google.com/apikey. `ADMIN_PASSWORD` mengunci halaman `/dasbor` (kosongkan hanya untuk development lokal). `FONNTE_TOKEN` opsional untuk notifikasi WhatsApp otomatis. File `.env` **tidak di-commit** ke GitHub.
+   API key Gemini bisa dibuat di https://aistudio.google.com/apikey. `ADMIN_PASSWORD` mengunci halaman `/dasbor` (kosongkan hanya untuk development lokal). `FONNTE_TOKEN` opsional untuk notifikasi WhatsApp otomatis. `TELEGRAM_BOT_TOKEN` dan `TELEGRAM_CHAT_ID` opsional; jika kosong, aplikasi tetap berjalan tanpa bot Telegram (lihat [Week 14](#week-14-integrasi-telegram-bot)). File `.env` **tidak di-commit** ke GitHub.
 
 3. **Siapkan database.** Buat database `laundry_db` di PostgreSQL, lalu buat tabel `produk`, `pesanan`, dan `notifikasi`:
    ```bash
@@ -109,12 +115,25 @@ Test tidak membutuhkan PostgreSQL maupun API key Gemini asli, karena database da
 
 🔒 = butuh login pemilik jika `ADMIN_PASSWORD` diisi.
 
+### Command Telegram Bot (Week 14)
+
+| Command | Akses | Keterangan |
+|---|---|---|
+| `/start`, `/help` | semua | Petunjuk penggunaan dan chat ID pengirim |
+| `/layanan` | semua | Daftar layanan dan harga dari database |
+| `/cek <kode>` | semua | Status pesanan (nama pelanggan disamarkan) |
+| `/pesanan [status]` | admin | Pesanan yang belum selesai |
+| `/laporan [YYYY-MM-DD]` | admin | Laporan pendapatan harian + 7 hari terakhir |
+| `/status <kode> <status>` | admin | Ubah status pesanan (+ notifikasi WhatsApp saat "Siap Diambil") |
+
 ## Struktur Folder
 
 ```
 project/
+├── bot/
+│   └── telegramBot.js            command bot & long polling Telegram        (Week 14)
 ├── config/
-│   ├── index.js                  konfigurasi aplikasi (nama, port)
+│   ├── index.js                  konfigurasi aplikasi (nama, port, Telegram)
 │   ├── db.js                     koneksi PostgreSQL                         (Week 8)
 │   └── gemini.js                 konfigurasi Gemini dari .env               (Week 9)
 ├── controllers/
@@ -151,15 +170,17 @@ project/
 ├── services/
 │   ├── gemini.service.js         komunikasi Gemini dan pemrosesan context   (Week 9)
 │   ├── pesanan.service.js        logika pesanan, status, laporan            (Week 12)
-│   └── notifikasi.service.js     notifikasi WhatsApp (Fonnte / wa.me)       (Week 12)
+│   ├── notifikasi.service.js     notifikasi WhatsApp (Fonnte / wa.me)       (Week 12)
+│   └── telegram.service.js       kirim pesan & ambil update Telegram Bot API (Week 14)
 ├── utils/
 │   ├── format.js                 format rupiah dan waktu
 │   ├── promptGuard.js            pembersih teks dan pola prompt injection   (Week 9)
 │   ├── pesanan.js                kode pesanan, biaya, estimasi, nomor WA    (F-02/03)
-│   └── sanitize.js               sanitasi teks: spasi, karakter kontrol, tag HTML (Week 12)
+│   ├── sanitize.js               sanitasi teks: spasi, karakter kontrol, tag HTML (Week 12)
+│   └── telegramPesan.js          format pesan Telegram untuk admin          (Week 14)
 ├── views/                        template EJS (layanan + chat, cek-status, dasbor, lab-keamanan)
-├── tests/                        unit test, integration test, fixtures, setup (Week 11, 12)
-├── tugas/                        dokumentasi tugas week11-13, screenshot (img), hasil evaluasi AI (data)
+├── tests/                        unit test, integration test, fixtures, setup (Week 11–14)
+├── tugas/                        dokumentasi tugas week11-14, screenshot (img), hasil evaluasi AI (data)
 ├── vitest.config.js              konfigurasi Vitest dan coverage             (Week 11)
 ├── .env.example                  contoh isi .env tanpa nilai rahasia
 ├── app.js                        entry point aplikasi
@@ -701,4 +722,111 @@ Pada ketiga kondisi aplikasi tidak crash, API key tidak ditampilkan, dan tidak a
 - [x] Error handling diuji untuk API key kosong dan kuota habis
 - [x] Latency, konsistensi prompt, dan pemakaian token dievaluasi
 - [x] Hasil dan analisis didokumentasikan di `tugas/week13-tugas.md`
+- [x] Perubahan telah di-commit dan di-push ke GitHub
+
+---
+
+## Week 14: Integrasi Telegram Bot
+
+Menghubungkan Laundry Kilat dengan **Telegram Bot** (@LaundryKilatAdmin_bot) agar admin menerima notifikasi otomatis dan bisa berinteraksi dengan aplikasi langsung dari Telegram. Laporan lengkap ada di [`tugas/week14-tugas.md`](tugas/week14-tugas.md).
+
+### Yang dikerjakan
+
+- **Notifikasi pesanan baru**: setiap pesanan yang dicatat di `/dasbor` dikirim ke Telegram admin dalam format "PESANAN BARU" (kode, pelanggan, layanan, jumlah, total, estimasi, catatan).
+- **Bot command**: `/layanan`, `/cek`, `/pesanan`, `/laporan`, dan `/status` mengambil atau mengubah data langsung dari PostgreSQL (lihat [daftar command](#command-telegram-bot-week-14)).
+- **Pembatasan admin**: `/pesanan`, `/laporan`, dan `/status` hanya bisa dipakai chat ID yang terdaftar di `TELEGRAM_CHAT_ID`.
+- **Long polling**: bot memanggil `getUpdates` dengan `timeout=30` di proses yang sama dengan server web, sehingga bisa berjalan di `localhost` tanpa webhook HTTPS.
+- **DRY**: bot dan halaman web memakai service yang sama. Contohnya `/status <kode> Siap Diambil` memanggil `ubahStatus` yang sama dengan dasbor, sehingga notifikasi WhatsApp ke pelanggan ikut berjalan.
+
+### Alur integrasi
+
+```
+Dasbor ──POST /api/pesanan──► pesanan.service.buatPesanan ──► PostgreSQL
+                                     │ setelah tersimpan, tanpa menunggu
+                                     ▼
+                          telegram.service.kirimKeAdmin ──► Telegram admin
+
+Telegram ──/pesanan──► getUpdates (long polling) ──► telegramBot.tanganiPesan
+                                                       ├─ cek admin (TELEGRAM_CHAT_ID)
+                                                       ├─ pesanan.service / produkModel
+                                                       └─ telegram.service.kirimPesan ──► balasan
+```
+
+### Konfigurasi
+
+1. Buat bot lewat **@BotFather** dengan `/newbot`, lalu salin token ke `TELEGRAM_BOT_TOKEN` di `.env`.
+2. Jalankan `npm run dev`, kirim `/start` ke bot, lalu salin `Chat ID kamu: ...` ke `TELEGRAM_CHAT_ID` dan restart server.
+3. Token hanya dibaca di backend dan tidak pernah ditulis ke log. Saat `npm test`, token dikosongkan sehingga test tidak mengirim pesan sungguhan.
+
+### Penanganan kegagalan
+
+- Notifikasi dikirim **setelah** pesanan tersimpan dan **tidak ditunggu**, jadi respons dasbor tetap cepat.
+- Jika Telegram gagal (token salah, jaringan putus), pesanan **tetap tersimpan** dan kegagalan hanya dicatat di log.
+- Polling yang gagal (401, 409 konflik, jaringan) dicoba lagi setiap 5 detik tanpa menghentikan server web.
+- Bot baru dinyalakan setelah server berhasil listen, sehingga port bentrok tidak menyebabkan dua proses polling.
+
+### Hasil pengujian
+
+| No | Skenario | Hasil |
+|---|---|---|
+| 1 | Bot berjalan dan membalas `/start` | ✅ Menampilkan petunjuk dan chat ID admin |
+| 2 | Pesanan baru dicatat di dasbor | ✅ Notifikasi "PESANAN BARU" langsung masuk ke Telegram |
+| 3 | `/layanan`, `/pesanan`, `/laporan` | ✅ Data sesuai database |
+| 4 | `/status LK-RXRA28 Siap Diambil` | ✅ Status berubah + link notifikasi WhatsApp pelanggan dibuat |
+| 5 | Command admin dari akun lain | ✅ Ditolak: "Maaf, perintah ini hanya untuk admin." |
+| 6 | Token Telegram salah | ✅ Pesanan tetap tersimpan (`201`), log `gagal kirim notifikasi admin: Unauthorized` |
+
+Pengujian otomatis: **443 test lulus**, termasuk `telegram.service.test.js`, `telegramBot.test.js`, dan notifikasi di `pesanan.service.test.js`.
+
+### Bukti pengerjaan Week 14
+
+<details open>
+<summary><b>Lihat screenshot</b></summary>
+<br>
+
+**1. Pembuatan bot di BotFather** (token disensor)
+
+<img width="100%" alt="Week 14 - BotFather" src="tugas/img/week14-botfather.png" />
+
+**2. `/start` menampilkan chat ID admin**
+
+<img width="100%" alt="Week 14 - chat ID" src="tugas/img/week14-start-chat-id.png" />
+
+**3. Pesanan dicatat di dasbor**, dan notifikasi Telegram langsung muncul
+
+<img width="100%" alt="Week 14 - pesanan di dasbor" src="tugas/img/week14-pesanan-web.png" />
+
+**4. Notifikasi "PESANAN BARU" di Telegram**
+
+<img width="100%" alt="Week 14 - notifikasi Telegram" src="tugas/img/week14-notifikasi-telegram.png" />
+
+**5. Command `/pesanan`, `/layanan`, dan `/laporan`**
+
+<img width="100%" alt="Week 14 - command data" src="tugas/img/week14-command-pesanan.png" />
+
+**6. Command `/status`** mengubah status dan membuat link notifikasi WhatsApp
+
+<img width="100%" alt="Week 14 - command status" src="tugas/img/week14-command-status.png" />
+
+**7. Command admin ditolak** untuk akun Telegram lain
+
+<img width="300" alt="Week 14 - command ditolak" src="tugas/img/week14-command-ditolak.png" />
+
+**8. Notifikasi gagal**: pesanan tetap tersimpan saat token Telegram salah
+
+<img width="100%" alt="Week 14 - notifikasi gagal" src="tugas/img/week14-notifikasi-gagal.png" />
+
+</details>
+
+### Checklist Week 14
+
+- [x] Project dari minggu sebelumnya berhasil dijalankan
+- [x] Telegram Bot dibuat melalui BotFather
+- [x] Token dan chat ID disimpan di `.env`, tidak di source code
+- [x] Notifikasi otomatis dikirim setelah proses bisnis (pesanan baru) berhasil
+- [x] Bot command mengambil dan mengubah data dari aplikasi
+- [x] Command administratif dibatasi untuk admin
+- [x] Long polling digunakan untuk menerima command
+- [x] Aplikasi tetap berjalan saat pengiriman notifikasi gagal
+- [x] Hasil pengujian didokumentasikan di `tugas/week14-tugas.md`
 - [ ] Perubahan telah di-commit dan di-push ke GitHub
